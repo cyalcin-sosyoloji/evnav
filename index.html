@@ -2,7 +2,7 @@
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>EV Navigasyon - Kesintisiz Şarj Veritabanı</title>
-<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 <style>
 :root{--bg:#1b1c20;--pn:#2a2c33;--tx:#f4f4f1;--mu:#9a9ca4;--ac:#ffd21f;--ok:#2fc46b;--rt:#4a86ff;--ast:#ff7a00;--err:#ff4d4d;--warn:#ffa500}
 body.light{--bg:#fff;--pn:#f1f1ee;--tx:#1b1c20;--mu:#6b6d75}
@@ -79,8 +79,8 @@ body.nav .adm{display:none}
 </div>
 <div id="sheet"></div>
 <div id="toast"></div>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="astor_stations.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="astor_stations.js" onerror="void 0"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -145,6 +145,7 @@ map.on('load',()=>{
   setTheme(night0);
   locate(true);
 });
+map.on('error',e=>{if(e&&e.error&&/tile|Failed to fetch|NetworkError/i.test(String(e.error.message)))toast('Harita karoları yüklenemiyor (ağ/engel)')});
 map.on('dragstart',e=>{if(S.nav&&e.originalEvent){S.follow=false;$('#rc').hidden=false}});
 
 /* ---------- arama ---------- */
