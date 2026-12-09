@@ -10,6 +10,7 @@ body.light{--bg:#fff;--pn:#f1f1ee;--tx:#1b1c20;--mu:#6b6d75}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
 #map{position:fixed;inset:0}
+#map.dk .maplibregl-canvas{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
 .card{background:var(--bg);color:var(--tx);border-radius:18px;box-shadow:0 6px 24px #0007}
 .pad{padding:12px 14px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -127,13 +128,12 @@ function at(r,d){let lo=0,hi=r.cum.length-1;while(lo<hi){const m=(lo+hi)>>1;r.cu
 /* ---------- harita ---------- */
 const night0=(h=>h<7||h>=19)(new Date().getHours());
 const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:{version:8,sources:{
-  day:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap'},
-  night:{type:'raster',tiles:['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap © CARTO'}},
-  layers:[{id:'day',type:'raster',source:'day'},{id:'night',type:'raster',source:'night'}]}});
+  day:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap'}},
+  layers:[{id:'day',type:'raster',source:'day'}]}});
 const carEl=document.createElement('div');carEl.className='car';
 const car=new maplibregl.Marker({element:carEl,rotationAlignment:'map',pitchAlignment:'map'});
 let isNight;
-function setTheme(n){isNight=n;map.setLayoutProperty('night','visibility',n?'visible':'none');map.setLayoutProperty('day','visibility',n?'none':'visible');document.body.classList.toggle('light',!n);$('#tb').textContent=n?'☀':'☾'}
+function setTheme(n){isNight=n;$('#map').classList.toggle('dk',n);document.body.classList.toggle('light',!n);$('#tb').textContent=n?'☀':'☾'}
 const FC=f=>({type:'FeatureCollection',features:f});
 map.on('load',()=>{
   ['alts','route','done'].forEach(s=>map.addSource(s,{type:'geojson',data:FC([])}));
@@ -4104,6 +4104,16 @@ function chList(){
 function setNavUI(on){document.body.classList.toggle('nav',on);['#man','#spd'].forEach(s=>$(s).hidden=!on);$('#top').hidden=on;$('#rc').hidden=true}
 
 /* ---------- sesli yönlendirme ---------- */
+function noStreet(t,m){
+  if(!t)return t;
+  const names=[].concat(m&&m.street_names||[],m&&m.begin_street_names||[],m&&m.roundabout_exit_street_names||[],m&&m.to_stay_on?[]:[]).filter(Boolean).sort((a,b)=>b.length-a.length);
+  let x=String(t);
+  names.forEach(n=>{x=x.split(n).join('')});
+  // adı kalkınca anlamsız kalan parçaları temizle
+  x=(x.match(/[^.!?]+[.!?]*/g)||[x]).map(z=>z.trim()).filter(z=>z&&!(/^(üzerinde|üzerine|yoluna|yolunda|yolundan)(\s|$)/i.test(z)&&/devam/i.test(z))).map(z=>z.replace(/(^|\s)(üzerinde|üzerine|yoluna|yolunda|yolundan)(?=\s|[.,!?]|$)/gi,' ')).join(' ');
+  x=x.replace(/\s*[,;]\s*(?=[.,;!?]|$)/g,'').replace(/\s{2,}/g,' ').replace(/\s+([.,!?])/g,'$1').trim();
+  x=x||'Devam edin';return x.charAt(0).toLocaleUpperCase('tr-TR')+x.slice(1);
+}
 function say(t){if(!S.voice||!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('tr'));if(v)u.voice=v;speechSynthesis.speak(u)}
 const spk=d=>d>=1000?(d/1000).toFixed(1).replace('.',',')+' kilometre':Math.max(50,Math.round(d/50)*50)+' metre';
 const rot=t=>({9:45,10:90,11:135,12:180,13:-180,14:-135,15:-90,16:-45,18:45,19:-45,20:45,21:-45,23:20,24:-20,36:30,37:-30,5:90,6:-90,26:60,27:30}[t]||0);
@@ -4113,7 +4123,7 @@ let watchId,timer,lock;
 async function startNav(sim){
   const r=cur();S.nav=true;S.sim=sim;S.idx=0;S.d=0;S.said={};S.off=0;S.follow=true;S.sv=null;S.z=null;S.lastCam=0;
   setNavUI(true);renderNav();car.setLngLat(r.pts[0]).addTo(map);
-  say('Rota başlıyor. '+(r.mans[0]?r.mans[0].instruction:''));
+  say('Rota başlıyor. '+(r.mans[0]?noStreet(r.mans[0].instruction,r.mans[0]):''));
   try{lock=await navigator.wakeLock.request('screen')}catch{}
   if(sim){timer=setInterval(()=>{const r=cur();S.d=Math.min(S.d+16.7*S.mult*.2,r.dist-1);onPos(at(r,S.d),60*S.mult)},200)}
   else if(navigator.geolocation){watchId=navigator.geolocation.watchPosition(p=>onPos([p.coords.longitude,p.coords.latitude],(p.coords.speed||0)*3.6,p.coords.heading),()=>toast('Konum izni gerekli'),{enableHighAccuracy:true,maximumAge:0})}
@@ -4173,7 +4183,7 @@ function onPos(p,spd,head){
     viaBox.innerHTML = `<b>🛑 Durak: ${esc(S.viaName)}</b> · Kalan: <b>${fmtD(viaRem)}</b> (${fmtT(r.time * (viaRem/r.dist))})<div style="margin-top:2px;font-size:11px;">${S.activeViaStation ? getCompactSocketSummary(S.activeViaStation) : ''}</div>`;
   }
 
-  const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),sd=S.said[m.idx]|0,txt=m.verbal_pre_transition_instruction||m.instruction;
+  const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),sd=S.said[m.idx]|0,txt=noStreet(m.verbal_pre_transition_instruction||m.instruction,m);
   if(dm<near&&!(sd&2)){S.said[m.idx]=3;say(txt)}
   else if(dm<far&&!sd){S.said[m.idx]=1;say(spk(dm)+' sonra, '+txt)}
   if(S.follow)navCam(q,head,spd,dm);
