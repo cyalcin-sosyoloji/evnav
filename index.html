@@ -50,7 +50,7 @@ body.nav .adm{display:none}
 .chg button.astor-btn{background:var(--ast);color:#fff}
 .ev{width:26px;height:26px;border-radius:50%;background:var(--ok);color:#06210f;display:grid;place-items:center;font-size:14px;border:2px solid #fff;cursor:pointer}
 .ev.astor{width:36px;height:20px;border-radius:6px;background:var(--ast);color:#fff;font-weight:700;font-size:10px;display:grid;place-items:center;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 8px #ff7a0066}
-.car{width:32px;height:44px;background:var(--ac);clip-path:polygon(50% 0,100% 100%,50% 84%,0 100%);filter:drop-shadow(0 2px 4px #0008)}
+.car{width:30px;height:46px;background:var(--ac);clip-path:polygon(50% 0,100% 100%,50% 84%,0 100%);filter:drop-shadow(0 2px 4px #0008)}
 #imp{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50;padding:14px}
 #toast{position:fixed;left:50%;top:90px;transform:translateX(-50%);background:#000c;color:#fff;padding:9px 14px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90%;text-align:center}
 #toast.on{opacity:1}
@@ -131,7 +131,7 @@ const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributio
   day:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap'}},
   layers:[{id:'day',type:'raster',source:'day'}]}});
 const carEl=document.createElement('div');carEl.className='car';
-const car=new maplibregl.Marker({element:carEl,rotationAlignment:'map',pitchAlignment:'map'});
+const car=new maplibregl.Marker({element:carEl,rotationAlignment:'map',pitchAlignment:'viewport'});
 let isNight;
 function setTheme(n){isNight=n;$('#map').classList.toggle('dk',n);document.body.classList.toggle('light',!n);$('#tb').textContent=n?'☀':'☾'}
 const FC=f=>({type:'FeatureCollection',features:f});
