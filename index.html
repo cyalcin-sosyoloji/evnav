@@ -319,7 +319,7 @@
   /* Vektör stiller (OpenFreeMap, anahtar gerektirmez). Ağ/engel olursa raster OSM'ye düşer. */
   const STYLE_DAY='https://tiles.openfreemap.org/styles/liberty',STYLE_NIGHT='https://tiles.openfreemap.org/styles/dark';
   const STYLE_RASTER={version:8,sources:{day:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap'}},layers:[{id:'day',type:'raster',source:'day'}]};
-  const STYLE_GOOGLE={version:8,sources:{gm:{type:'raster',tiles:[0,1,2,3].map(n=>'https://mt'+n+'.google.com/vt?lyrs=m@221000000,traffic&hl=tr&x={x}&y={y}&z={z}'),tileSize:256,attribution:'© Google'}},layers:[{id:'gm',type:'raster',source:'gm'}]};
+  const STYLE_GOOGLE={version:8,sources:{gm:{type:'raster',tiles:[0,1,2,3].map(n=>'https://mt'+n+'.google.com/vt?lyrs=m@221000000,traffic&hl=tr&x={x}&y={y}&z={z}'),tileSize:256,maxzoom:18,attribution:'© Google'}},layers:[{id:'gm',type:'raster',source:'gm'}]};
   let usedRaster=false,curStyle=night0?STYLE_NIGHT:STYLE_DAY;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:curStyle});
   /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik) yeni stile taşır */
@@ -328,6 +328,7 @@
   const KEEP_LYR=KEEP_UNDER_LABELS.concat(['net-stations-layer','radars','radars-dot']);
   function keepCustom(prev,next){
     if(!prev)return next;
+    next=JSON.parse(JSON.stringify(next)); /* sabit stil nesnesi (Google/raster) her geçişte kirlenmesin */
     KEEP_SRC.forEach(id=>{if(prev.sources&&prev.sources[id])next.sources[id]=prev.sources[id]});
     const mine=(prev.layers||[]).filter(l=>KEEP_LYR.includes(l.id));
     const under=mine.filter(l=>KEEP_UNDER_LABELS.includes(l.id)),over=mine.filter(l=>!KEEP_UNDER_LABELS.includes(l.id));
