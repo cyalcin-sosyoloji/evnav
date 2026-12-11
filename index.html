@@ -5576,7 +5576,7 @@
     return map.getLayer('radars')?'radars':undefined;
   }
   /* true: yazısız trafik (lyrs=traffic&style=15). Boş görünürse false yap: eski adres (yazılı) */
-  const TRAFFIC_CLEAN=true;
+  const TRAFFIC_CLEAN=false;
   let trafficOn=false;
   function toggleTraffic(){
     trafficOn=!trafficOn;
