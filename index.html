@@ -4214,13 +4214,8 @@
     return Object.values(map);
   }
   /* ---- Cloudflare Worker (web sürümü): sayfayı bir kez ?w=https://...workers.dev ile aç, adres saklanır ---- */
-  function getWorker(){
-    try{
-      const q=new URLSearchParams(location.search).get('w');
-      if(q)localStorage.setItem('evnav_worker',q.replace(/\/+$/,''));
-      return localStorage.getItem('evnav_worker')||'';
-    }catch(e){return ''}
-  }
+  const DEFAULT_WORKER='https://evnav-radar.cyalcin1965.workers.dev';
+  function getWorker(){return DEFAULT_WORKER}
   async function webNet(kind,a,ms){
     const W=getWorker();
     if(!W)return {error:'Worker adresi yok: sayfayı ?w=https://...workers.dev ile bir kez aç'};
@@ -4920,7 +4915,7 @@
         toast('İstasyon konumu bulunamadı');
       }
     }
-    else if(a=='proxy'){const v=prompt('Astor için kendi proxy adresiniz (Cloudflare Worker URL). Boş bırakırsanız silinir:',getProxy());if(v!==null){try{localStorage.setItem('evnav_proxy',v.trim())}catch{};toast('Kaydedildi, yeniden deneniyor…');const l=await refreshAstor();toast(l?'Astor canlı veri ✓ ('+l.length+' istasyon)':'Alınamadı: '+AS.err)}}
+
   });
   /* panel boşken dolarsa yay animasyonuyla girer (yeniden çizimlerde tekrarlanmaz) */
   (function(){const sh=$('#sheet');let had=false;new MutationObserver(()=>{const has=sh.childElementCount>0;if(has&&!had){sh.classList.remove('in');void sh.offsetWidth;sh.classList.add('in')}had=has}).observe(sh,{childList:true})})();
@@ -5366,9 +5361,9 @@
     TR.busy=true;
     try{
       const j=await netCall('trugo_list',{},90000);
-      if(j&&j.error){TR.err=j.error;return}
+      if(j&&j.error){TR.err=j.error;if(!window.AndroidBridge&&!TR.toasted){TR.toasted=1;toast('Trugo: '+String(j.error).slice(0,110),7000)}return}
       const l=parseTrugo(j);
-      if(!l.length){TR.err='yanıt çözülemedi (alanlar: '+TR.keys+', istasyon: '+l.length+')';return}
+      if(!l.length){TR.err='yanıt çözülemedi (alanlar: '+TR.keys+', istasyon: '+l.length+')';if(!window.AndroidBridge&&!TR.toasted){TR.toasted=1;toast('Trugo: '+TR.err.slice(0,110),7000)}return}
       TR.list=l;TR.ts=Date.now();TR.err='';
       S.trugo=l;rebuildStations();
       if(!S.routes.length)renderInitialAstorMarkers();
