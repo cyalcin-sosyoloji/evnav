@@ -204,7 +204,6 @@
   })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="astor_stations.js" onerror="void 0"></script>
 <script>
   const $=s=>document.querySelector(s);
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -4452,23 +4451,11 @@
     });
   }
   async function saveAstor(list,ts){try{keepOldSockets(list)}catch(e){}ASTMEM=list;AS.ts=ts;try{await idbSet('astor',{list,ts})}catch{}}
-  /* Kaynak sırası: canlı veri > astor_stations.js (Python ile üretilen) > tarayıcı kaydı > yerleşik liste */
+  /* Kaynak sırası: canlı veri > tarayıcı kaydı > yerleşik liste */
   let FILE_LIST=null,FILE_TS=0;
-  (function(){if(typeof ASTOR_STATIONS!=='undefined'&&ASTOR_STATIONS.length){FILE_LIST=ASTOR_STATIONS;FILE_TS=(typeof ASTOR_UPDATED!=='undefined'&&ASTOR_UPDATED)||0}})();
   function cachedAstor(){if(AS.live&&ASTMEM)return ASTMEM;return FILE_LIST||ASTMEM||DEFAULT_ASTOR_SEED}
   function dataTs(){return AS.live?AS.ts:(FILE_LIST?FILE_TS:AS.ts)}
   function astorAge(){const t=dataTs();return t?fmtAge(Date.now()-t):'eski veri'}
-  async function reloadFile(){ // GitHub'a yeni dosya yüklenince sayfa kendisi alır
-    try{
-      const t=await(await tfetch('./astor_stations.js?'+Date.now(),{cache:'no-store'},8000)).text();
-      const i=t.indexOf('['),j=t.lastIndexOf(']');if(i<0||j<i)return false;
-      const l=JSON.parse(t.slice(i,j+1));if(!Array.isArray(l)||l.length<20)return false;
-      const m=t.match(/ASTOR_UPDATED\s*=\s*(\d+)/),ts=m?+m[1]:Date.now();
-      if(FILE_LIST&&ts<=FILE_TS)return false;
-      FILE_LIST=l;FILE_TS=ts;if(!AS.live)applyAstor(l);return true;
-    }catch{return false}
-  }
-  setInterval(reloadFile,600000);
   function astorInfo(){
     if(AS.live)return 'Astor: canlı veri ✓';
     const ts=dataTs(),n=(FILE_LIST||ASTMEM||DEFAULT_ASTOR_SEED).length;
