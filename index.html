@@ -5575,6 +5575,8 @@
     }catch(e){}
     return map.getLayer('radars')?'radars':undefined;
   }
+  /* true: yazısız trafik (lyrs=traffic&style=15). Boş görünürse false yap: eski adres (yazılı) */
+  const TRAFFIC_CLEAN=true;
   let trafficOn=false;
   function toggleTraffic(){
     trafficOn=!trafficOn;
@@ -5584,12 +5586,7 @@
       if(!map.getSource('google-traffic')){
         map.addSource('google-traffic', {
           type: 'raster',
-          tiles: [
-            'https://mt0.google.com/vt?lyrs=traffic&x={x}&y={y}&z={z}&hl=tr',
-            'https://mt1.google.com/vt?lyrs=traffic&x={x}&y={y}&z={z}&hl=tr',
-            'https://mt2.google.com/vt?lyrs=traffic&x={x}&y={y}&z={z}&hl=tr',
-            'https://mt3.google.com/vt?lyrs=traffic&x={x}&y={y}&z={z}&hl=tr'
-          ],
+          tiles: [0,1,2,3].map(n=>'https://mt'+n+'.google.com/vt?'+(TRAFFIC_CLEAN?'src=app&lyrs=traffic&style=15':'lyrs=h@221000000,traffic')+'&hl=tr&x={x}&y={y}&z={z}'),
           tileSize: 256,
           attribution: '© Google'
         });
