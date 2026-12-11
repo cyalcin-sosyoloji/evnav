@@ -227,25 +227,7 @@
     localStorage.setItem('evnav_favs',JSON.stringify(f.slice(0,500)));
     return {added,renamed};
   }
-  const DEFAULT_FAVS_TXT=`37.013048, 30.563498 Antalya Döşemealtı ev
-  36.896919, 30.676497 Antalya Soğuksu 309 sok
-  37.209119, 30.285451 Antalya Bozova
-  36.946794, 30.686998 Mazıdağı Antalya
-  39.622100, 37.821283 Yeşildere köyü
-  36.849726, 30.827189 Lara polis plajı
-  38.733887, 35.525486 Siyami Kayseri ev
-  39.746320, 37.032455 Seda Oto Elektrikçi
-  36.994582, 30.572211 Döşemealtı Gülüşanlar
-  36.910128, 30.743215 Antalya KGM servis
-  37.061191, 30.226764 Korkuteli Sezgin
-  37.013293, 30.631258 Trugo Çersan Kuruyemiş
-  36.883520, 30.674314 Beach Park konyaaltı
-  39.866971, 32.730297 Ankara Hacettepe Asistan evleri
-  39.984036, 32.706626 İlknur Ankara
-  36.663221, 29.131233 Fethiye Nurşenler
-  36.711210, 29.016204 Fethiye Günlüklü Koyu
-  37.453621, 30.584590 Bucak Tarık ev
-  37.471680, 30.566381Bucak Devlet hastanesi`;
+  const DEFAULT_FAVS_TXT=``; // varsayılan favori yok (herkes kendi favorilerini ekler)
   (function seedFavs(){ // yalnızca bir kez, mevcut favorilerle birleştirir
     try{
       if(localStorage.getItem('evnav_favs_seed1'))return;
@@ -4231,6 +4213,31 @@
     AS.withCon=Object.values(map).filter(x=>x.connectors.length).length;
     return Object.values(map);
   }
+  /* ---- Cloudflare Worker (web sürümü): sayfayı bir kez ?w=https://...workers.dev ile aç, adres saklanır ---- */
+  function getWorker(){
+    try{
+      const q=new URLSearchParams(location.search).get('w');
+      if(q)localStorage.setItem('evnav_worker',q.replace(/\/+$/,''));
+      return localStorage.getItem('evnav_worker')||'';
+    }catch(e){return ''}
+  }
+  async function webNet(kind,a,ms){
+    const W=getWorker();
+    if(!W)return {error:'Worker adresi yok: sayfayı ?w=https://...workers.dev ile bir kez aç'};
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms||30000);
+    try{
+      let r;
+      if(kind==='speedlimit')r=await fetch(W+'/speedlimit?lat='+a.lat+'&lon='+a.lon+(a.heading>=0?'&heading='+a.heading:''),{signal:ac.signal});
+      else if(kind==='trugo_list')r=await fetch(W+'/trugo/list',{signal:ac.signal});
+      else if(kind==='trugo_detail')r=await fetch(W+'/trugo/detail?id='+encodeURIComponent(a.id),{signal:ac.signal});
+      else if(kind==='overpass')r=await fetch(W+'/overpass',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:a.q}),signal:ac.signal});
+      else return {error:'Bu özellik yalnızca Android uygulamasında çalışır'};
+      const t=await r.text();
+      if(!r.ok)return {error:'HTTP '+r.status+' '+t.slice(0,120)};
+      try{return JSON.parse(t)}catch(e){return {error:'JSON çözülemedi: '+t.slice(0,120)}}
+    }catch(e){return {error:e.name==='AbortError'?'zaman aşımı':String(e)}}
+    finally{clearTimeout(to)}
+  }
   let _natP=null;
   function nativeAstor(){
     if(_natP)return _natP;
@@ -4261,6 +4268,7 @@
     const px=getProxy(),H={'Content-Type':'application/json'};
     const post=u=>()=>tfetch(u,{method:'POST',headers:H,body:AST_BODY});
     const tries=[];
+    if(getWorker())tries.push(['Worker',()=>tfetch(getWorker()+'/astor',{cache:'no-store'},20000)]);
     if(location.protocol.startsWith('http'))tries.push(['Yerel sunucu (/api/astor)',()=>tfetch('/api/astor',{cache:'no-store'},15000)]);
     if(px)tries.push(['Kendi proxy (⚙)',post(px)]);
     tries.push(['Doğrudan',post(AST_API)]);
@@ -4935,7 +4943,7 @@
   function netCall(kind,args,timeoutMs){
     timeoutMs=timeoutMs||60000;
     return new Promise(res=>{
-      if(!(window.AndroidBridge&&AndroidBridge.startNet))return res({error:'Bu özellik yalnızca Android uygulamasında çalışır'});
+      if(!(window.AndroidBridge&&AndroidBridge.startNet)){webNet(kind,args,timeoutMs).then(res);return}
       const id='n'+(++_netN);
       const to=setTimeout(()=>{delete _net[id];res({error:'zaman aşımı'})},timeoutMs);
       _net[id]=txt=>{clearTimeout(to);try{res(JSON.parse(txt))}catch(e){res({error:'JSON çözülemedi: '+String(txt).slice(0,120)})}};
@@ -5009,12 +5017,19 @@
     });
     return out;
   }
+  let IGO_WEB='';
+  if(!window.AndroidBridge){
+    fetch('speedcam.txt').then(r=>r.ok?r.text():'').then(t=>{
+      if(t&&t.length>100){IGO_WEB=t;IGO_SPEEDCAMS=null;try{NR.p=null}catch(e){}}
+    }).catch(()=>{});
+  }
   function loadIgoSpeedcams(){
     if(IGO_SPEEDCAMS!==null)return IGO_SPEEDCAMS;
     let raw="";
     if(window.AndroidBridge && typeof window.AndroidBridge.loadSpeedcamData==='function'){
       try{ raw=window.AndroidBridge.loadSpeedcamData(); }catch(e){console.warn('loadSpeedcamData err:',e)}
     }
+    if(!raw&&IGO_WEB)raw=IGO_WEB;
     if(!raw){ return []; }
     const lines=raw.split(/\r?\n/);
     const out=[];
@@ -5152,16 +5167,6 @@
       navigator.geolocation.getCurrentPosition(q=>res([q.coords.longitude,q.coords.latitude]),()=>res(null),{enableHighAccuracy:true,maximumAge:5000,timeout:8000});
     });
   }
-  async function nrFetch(p){
-    const RAD_M=20000;
-    let j=await netCall('radar',{lat:p[1],lon:p[0],radius:RAD_M},20000);
-    let list=(j&&!j.error)?parseRadars(j):null,how='';
-    if(list&&!list.length){            /* kategori filtresi boş döndürdüyse kategorisiz dene */
-      const j2=await netCall('radar',{lat:p[1],lon:p[0],radius:RAD_M,nocat:true},20000);
-      if(j2&&!j2.error){list=parseRadars(j2);how=' (kategorisiz)'}
-    }
-    return {list,err:(j&&j.error)||'yanıt yok',how};
-  }
   function nrLocal(p,km){
     return loadIgoSpeedcams().filter(x=>Math.abs(x.lat-p[1])<km/111&&Math.abs(x.lon-p[0])<km/(111*Math.cos(p[1]*rad))&&hav(p,[x.lon,x.lat])<km*1000);
   }
@@ -5169,25 +5174,17 @@
     if(NR.busy)return;
     if(cur()||S.nav){NR.hadRoute=true;return}
     if(NR.hadRoute){NR.hadRoute=false;NR.p=null}
+    if(!loadIgoSpeedcams().length)return;            /* veri henüz yüklenmedi */
     const p=await nrLoc();if(!p)return;
     const now=Date.now();
-    if(NR.p&&!NR.err&&hav(p,NR.p)<4000&&now-NR.at<600000)return;
-    if(NR.err&&now-NR.at<30000)return;
+    if(NR.p&&hav(p,NR.p)<4000&&now-NR.at<600000)return;
     NR.busy=true;
     try{
-      const loc=nrLocal(p,20);
-      try{ensureExtraLayers()}catch(e){}
-      if(loc.length)setRadarSrc(loc);                 /* yerel veri anında görünür */
-      const o=await nrFetch(p);
-      if(cur()||S.nav)return;
-      NR.at=now;
-      const all=loc.slice();
-      if(o.list)o.list.forEach(x=>{if(!all.some(y=>hav([y.lon,y.lat],[x.lon,x.lat])<60))all.push(x)});
-      NR.err=o.list?'':o.err;NR.p=p;NR.list=all;
-      setRadarSrc(all);
-      toast('📷 Çevrede '+all.length+' radar (yerel '+loc.length+(o.list?' · TomTom '+o.list.length+o.how:' · TomTom ⚠ '+String(o.err).slice(0,60))+')',5000);
-    }catch(e){NR.err=String(e&&e.message||e);toast('Radar hatası: '+NR.err.slice(0,100),6000)}
-    finally{NR.busy=false}
+      const loc=nrLocal(p,25);
+      NR.at=now;NR.p=p;NR.list=loc;
+      setRadarSrc(loc);
+      if(loc.length!==NR.n){NR.n=loc.length;toast('📷 Çevrede '+loc.length+' radar',3000)}
+    }finally{NR.busy=false}
   }
   setTimeout(nearbyTick,3000);setInterval(nearbyTick,10000);
 
