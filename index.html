@@ -5565,6 +5565,16 @@
     if(cons.length){const s=(S.trugo||[]).find(x=>x.rid===rid);if(s)s.connectors=cons}
   }
 
+  /* trafik katmanı harita etiketlerinin ALTINA girsin (yazılar vektör haritanın kendi fontuyla kalsın) */
+  function trafficBefore(){
+    try{
+      const mine=new Set(['google-traffic-layer','alts','rcase','route','done','net-stations-layer','radars','radars-dot','radars-label']);
+      const L=map.getStyle().layers;let at=0;
+      L.forEach((l,i)=>{if(l.type!=='symbol'&&!mine.has(l.id))at=i+1});
+      if(L[at])return L[at].id;
+    }catch(e){}
+    return map.getLayer('radars')?'radars':undefined;
+  }
   let trafficOn=false;
   function toggleTraffic(){
     trafficOn=!trafficOn;
@@ -5575,10 +5585,10 @@
         map.addSource('google-traffic', {
           type: 'raster',
           tiles: [
-            'https://mt0.google.com/vt?lyrs=h@221000000,traffic&x={x}&y={y}&z={z}&hl=tr',
-            'https://mt1.google.com/vt?lyrs=h@221000000,traffic&x={x}&y={y}&z={z}&hl=tr',
-            'https://mt2.google.com/vt?lyrs=h@221000000,traffic&x={x}&y={y}&z={z}&hl=tr',
-            'https://mt3.google.com/vt?lyrs=h@221000000,traffic&x={x}&y={y}&z={z}&hl=tr'
+            'https://mt0.google.com/vt?lyrs=traffic&x={x}&y={y}&z={z}&hl=tr',
+            'https://mt1.google.com/vt?lyrs=traffic&x={x}&y={y}&z={z}&hl=tr',
+            'https://mt2.google.com/vt?lyrs=traffic&x={x}&y={y}&z={z}&hl=tr',
+            'https://mt3.google.com/vt?lyrs=traffic&x={x}&y={y}&z={z}&hl=tr'
           ],
           tileSize: 256,
           attribution: '© Google'
@@ -5588,7 +5598,7 @@
           type: 'raster',
           source: 'google-traffic',
           paint: { 'raster-opacity': 0.85 }
-        }, 'radars');
+        }, trafficBefore());
       }
       map.setLayoutProperty('google-traffic-layer', 'visibility', trafficOn ? 'visible' : 'none');
       toast(trafficOn ? 'Google Canlı Trafik açıldı 🚦' : 'Google Canlı Trafik kapatıldı');
