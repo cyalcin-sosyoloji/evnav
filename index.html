@@ -4263,7 +4263,7 @@
     const t=gStored();if(t)return Promise.resolve(t);
     if(G.wait)return G.wait;
     G.wait=(async()=>{
-      if(!G.cid){try{const r=await tfetch(getWorker()+'/config',{},10000);G.cid=(await r.json()).clientId||''}catch(e){}}
+      for(let k=0;k<3&&!G.cid;k++){try{const r=await tfetch(getWorker()+'/config',{},10000);G.cid=(await r.json()).clientId||''}catch(e){}if(!G.cid&&k<2)await new Promise(z=>setTimeout(z,1500*(k+1)))}
       if(!G.cid)return null;
       await gLoadLib();
       return new Promise(res=>{
@@ -5503,10 +5503,11 @@
     TR.busy=true;
     try{
       const j=await netCall('trugo_list',{},90000);
+      if(j&&j.error&&/giriş (yapılamadı|doğrulanamadı)/i.test(String(j.error))&&(TR.retry|0)<3){TR.retry=(TR.retry|0)+1;TR.err=j.error;setTimeout(()=>loadTrugo(true),4000*TR.retry);return}
       if(j&&j.error){TR.err=j.error;if(!window.AndroidBridge&&!TR.toasted){TR.toasted=1;toast('Trugo: '+String(j.error).slice(0,110),7000)}return}
       const l=parseTrugo(j);
       if(!l.length){TR.err='yanıt çözülemedi (alanlar: '+TR.keys+', istasyon: '+l.length+')';if(!window.AndroidBridge&&!TR.toasted){TR.toasted=1;toast('Trugo: '+TR.err.slice(0,110),7000)}return}
-      TR.list=l;TR.ts=Date.now();TR.err='';
+      TR.list=l;TR.ts=Date.now();TR.err='';TR.retry=0;TR.toasted=0;
       S.trugo=l;rebuildStations();
       if(!S.routes.length)renderInitialAstorMarkers();
       if(S.routes.length&&cur()){placeCh(cur());if(S.nav)chList();else renderPreview()}
