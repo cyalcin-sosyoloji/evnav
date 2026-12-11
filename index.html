@@ -319,6 +319,7 @@
   /* Vektör stiller (OpenFreeMap, anahtar gerektirmez). Ağ/engel olursa raster OSM'ye düşer. */
   const STYLE_DAY='https://tiles.openfreemap.org/styles/liberty',STYLE_NIGHT='https://tiles.openfreemap.org/styles/dark';
   const STYLE_RASTER={version:8,sources:{day:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap'}},layers:[{id:'day',type:'raster',source:'day'}]};
+  const STYLE_GOOGLE={version:8,sources:{gm:{type:'raster',tiles:[0,1,2,3].map(n=>'https://mt'+n+'.google.com/vt?lyrs=m@221000000,traffic&hl=tr&x={x}&y={y}&z={z}'),tileSize:256,attribution:'© Google'}},layers:[{id:'gm',type:'raster',source:'gm'}]};
   let usedRaster=false,curStyle=night0?STYLE_NIGHT:STYLE_DAY;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:curStyle});
   /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik) yeni stile taşır */
@@ -336,14 +337,15 @@
   }
   function firstSymbolId(){try{const L=map.getStyle().layers;let at=0;L.forEach((l,i)=>{if(l.type!=='symbol')at=i+1});return L[at]?L[at].id:undefined}catch(e){return undefined}}
   function applyBaseStyle(n){
-    const want=usedRaster?STYLE_RASTER:(n?STYLE_NIGHT:STYLE_DAY);
+    const want=trafficOn?STYLE_GOOGLE:(usedRaster?STYLE_RASTER:(n?STYLE_NIGHT:STYLE_DAY));
+    $('#map').classList.toggle('dk',!!n&&(usedRaster||trafficOn));
     if(want===curStyle)return;
     curStyle=want;map.setStyle(want,{transformStyle:keepCustom});
   }
   const carEl=document.createElement('div');carEl.className='car';carEl.innerHTML='<svg viewBox="0 0 48 110" xmlns="http://www.w3.org/2000/svg"><g fill="#111" stroke="#fff" stroke-width="1"><rect x="1.500" y="18" width="7" height="17" rx="3"/><rect x="39.500" y="18" width="7" height="17" rx="3"/><rect x="1.500" y="76" width="7" height="17" rx="3"/><rect x="39.500" y="76" width="7" height="17" rx="3"/></g><path d="M5 22Q5 3 24 3Q43 3 43 22V98Q43 107 34 107H14Q5 107 5 98Z" fill="#e6e9ee" stroke="#1b1c20" stroke-width="2"/><path d="M13 12Q24 8 35 12M14 18Q24 15 34 18" fill="none" stroke="#b7bcc5" stroke-width="1.500"/><path d="M11 37Q24 31 37 37L39.500 52H8.500Z" fill="#1b1c20"/><rect x="11" y="53" width="26" height="31" rx="4" fill="#cfd4db"/><path d="M11.500 55V82M36.500 55V82" stroke="#7d838d" stroke-width="2"/><path d="M9.500 86H38.500L36 96Q24 99 12 96Z" fill="#1b1c20"/><rect x="9" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="29" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="10" y="102" width="28" height="2.500" rx="1.200" fill="#ff4d4d"/><ellipse cx="3" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><ellipse cx="45" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><path d="M20 14h8" stroke="#ffd21f" stroke-width="2" stroke-linecap="round"/></svg>';
   const car=new maplibregl.Marker({element:carEl,rotationAlignment:'map',pitchAlignment:'viewport'});
   let isNight;
-  function setTheme(n){isNight=n;$('#map').classList.toggle('dk',n&&usedRaster);document.body.classList.toggle('light',!n);$('#tb').innerHTML=n?IC.sun:IC.moon;applyBaseStyle(n)}
+  function setTheme(n){isNight=n;document.body.classList.toggle('light',!n);$('#tb').innerHTML=n?IC.sun:IC.moon;applyBaseStyle(n)}
   const FC=f=>({type:'FeatureCollection',features:f});
   map.on('load',()=>{
     try{const at=document.querySelector('.maplibregl-ctrl-attrib');if(at){at.removeAttribute('open');at.classList.remove('maplibregl-compact-show')}}catch(e){}
@@ -356,7 +358,7 @@
     });
     locate(true);
   });
-  map.on('styledata',()=>{if(map.isStyleLoaded())ensureRouteLayers()});
+  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();if(typeof syncLabels==='function')syncLabels()}});
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
     if(!usedRaster&&/openfreemap\.org\/styles\//.test(String(er.url||er.message||''))){
@@ -5577,29 +5579,27 @@
   }
   /* true: yazısız trafik (lyrs=traffic&style=15). Boş görünürse false yap: eski adres (yazılı) */
   const TRAFFIC_CLEAN=false;
+  /* Trafik açıkken vektör haritanın kendi yazıları gizlenir: Google karosundaki yazılarla üst üste binip kalınlaşıyordu */
+  function syncLabels(){
+    try{
+      if(!map.isStyleLoaded())return;
+      const mine=new Set(['radars-label']);
+      map.getStyle().layers.forEach(l=>{
+        if(l.type!=='symbol'||mine.has(l.id))return;
+        const v=trafficOn?'none':'visible';
+        if((map.getLayoutProperty(l.id,'visibility')||'visible')!==v)map.setLayoutProperty(l.id,'visibility',v);
+      });
+    }catch(e){}
+  }
   let trafficOn=false;
   function toggleTraffic(){
     trafficOn=!trafficOn;
     const btn=$('#tb-traf');
-    if(btn) {btn.style.background = trafficOn ? 'var(--ac)' : '';btn.style.color = trafficOn ? '#111' : '';}
-    try {
-      if(!map.getSource('google-traffic')){
-        map.addSource('google-traffic', {
-          type: 'raster',
-          tiles: [0,1,2,3].map(n=>'https://mt'+n+'.google.com/vt?'+(TRAFFIC_CLEAN?'src=app&lyrs=traffic&style=15':'lyrs=h@221000000,traffic')+'&hl=tr&x={x}&y={y}&z={z}'),
-          tileSize: 256,
-          attribution: '© Google'
-        });
-        map.addLayer({
-          id: 'google-traffic-layer',
-          type: 'raster',
-          source: 'google-traffic',
-          paint: { 'raster-opacity': 0.85 }
-        }, trafficBefore());
-      }
-      map.setLayoutProperty('google-traffic-layer', 'visibility', trafficOn ? 'visible' : 'none');
-      toast(trafficOn ? 'Google Canlı Trafik açıldı 🚦' : 'Google Canlı Trafik kapatıldı');
-    } catch(e){ toast('Trafik yüklenemedi: '+e); }
+    if(btn){btn.style.background=trafficOn?'var(--ac)':'';btn.style.color=trafficOn?'#111':''}
+    try{
+      applyBaseStyle(!!isNight); /* trafik açık: Google ana harita + trafik, kapalı: eski vektör harita */
+      toast(trafficOn?'Google Canlı Trafik açıldı 🚦':'Google Canlı Trafik kapatıldı');
+    }catch(e){toast('Trafik yüklenemedi: '+e)}
   }
 
   /* ---------- Harita katmanları ---------- */
