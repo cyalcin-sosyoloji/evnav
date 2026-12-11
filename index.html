@@ -4687,7 +4687,7 @@
     $('#sheet').innerHTML=`<div class="card pad">
      <div class="row"><b>${esc(S.name)}</b><button class="btn" data-act="x">✕</button></div>
      <div class="chips" style="margin-top:10px">${S.routes.map((x,i)=>`<button class="chip ${i==S.sel?'on':''}" data-act="alt" data-i="${i}">${fmtT(x.time)} · ${fmtD(x.dist)}</button>`).join('')}</div>
-     <div class="mu" style="margin-top:10px">Tahmini varış ${clock(eta)} · Rota üzerinde sağda <b style="color:var(--ast)">${astorCount} Astor Şarj</b> (toplam ${r.ch.length} şarj)<br><span style="font-size:11px">${astorInfo()}</span></div>
+     <div class="mu" style="margin-top:10px">Tahmini varış ${clock(eta)} · Rota üzerinde sağda <b style="color:var(--ast)">${astorCount} Astor Şarj</b> (toplam ${r.ch.length} şarj)</div>
      <div class="row"><button class="btn p" data-act="go">Yola çık</button><button class="btn" data-act="sim">Simüle et</button><button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:7px 9px;min-width:0;flex:none">⟳</button></div></div>`;
   }
   function renderNav(){
