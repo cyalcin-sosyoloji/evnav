@@ -4909,7 +4909,7 @@
     else{S.free=p;S.dp=S.dp||p;S.gh=(head==null||isNaN(head))?(S.dh==null?0:S.dh):head;if(S.da==null)S.da=0}
     S.snap=snap;S.tf=nt;
 
-    if(r.viaIndex && S.idx >= r.viaIndex && !S.viaReached){
+    if(r.viaIndex>0 && S.viaName && S.idx >= r.viaIndex && !S.viaReached){
       S.viaReached = true;
       toast('Ara durağa (şarj noktasına) ulaşıldı!');
       say('Ara durağa ulaşıldı.');
@@ -5349,7 +5349,9 @@
   async function ttFetch(p,r){
     const T=SL.tt,tok=SL.tok;T.busy=true;T.p=p;T.at=Date.now();T.n++;
     try{
-      const j=await netCall('speedlimit',{lat:p[1],lon:p[0],heading:Math.round(routeBearing(r))},20000);
+      let j=await netCall('speedlimit',{lat:p[1],lon:p[0],heading:Math.round(routeBearing(r))},20000);
+      /* heading parametresi reddedilirse (HTTP 400) başlıksız yeniden dene */
+      if(j&&j.error&&/HTTP 4\d\d/.test(String(j.error))&&!/HTTP 40[13]|HTTP 429/.test(String(j.error)))j=await netCall('speedlimit',{lat:p[1],lon:p[0],heading:-1},20000);
       if(tok!==SL.tok)return;
       if(j&&Array.isArray(j.addresses)){
         const a=j.addresses[0]&&j.addresses[0].address;
@@ -5357,6 +5359,7 @@
         T.err='';T.okAt=Date.now();
         if(v){T.v=v;T.vt=Date.now()}else T.v=null;   // bu noktada TomTom'da limit yok
       }else T.err=(j&&j.error)||'yanıt yok';
+      if(T.err&&!T.toasted&&tok===SL.tok){T.toasted=1;toast('Hız sınırı (TomTom): '+String(T.err).slice(0,110),7000)}
     }finally{if(tok===SL.tok)T.busy=false}
   }
 
@@ -5447,7 +5450,7 @@
     let v=null;
     if(ttFresh){v=T.v;SL.src='tt'}
     else{v=slLookup(p);SL.src=v?'osm':''}
-    if(v){SL.cur=v;SL.t=now}else if(SL.cur&&now-SL.t>8000){SL.cur=null;SL.src=''}
+    if(v){SL.cur=v;SL.t=now}else if(SL.cur&&now-SL.t>20000){SL.cur=null;SL.src=''}
     setSL(SL.cur);
   }
 
