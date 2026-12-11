@@ -473,6 +473,44 @@
   async function origin(){return S.me||(await locate(true))||fallback()}
   map.on('click',e=>{if(S.pickMode&&!S.nav&&!e.defaultPrevented){setMe([e.lngLat.lng,e.lngLat.lat]);toast('Başlangıç noktası seçildi')}});
 
+  /* ---------- haritada uzun basınca: "Buraya rota oluştur" ---------- */
+  (function(){
+    const cc=map.getCanvasContainer();let tm=null,sx=0,sy=0,pts=new Set(),mk=null,pp=null;
+    const clear=()=>{clearTimeout(tm);tm=null};
+    function closeLP(){try{pp&&pp.remove()}catch(e){}try{mk&&mk.remove()}catch(e){}pp=mk=null}
+    async function show(lng,lat){
+      if(S.nav||S.pickMode)return;
+      closeLP();S.lp={lon:lng,lat:lat,name:'Seçilen nokta'};
+      try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+      mk=new maplibregl.Marker({color:'#e53935'}).setLngLat([lng,lat]).addTo(map);
+      const box=document.createElement('div');
+      box.innerHTML='<div id="lpn" style="font:600 13px/1.3 system-ui,sans-serif;color:#111;margin-bottom:8px;max-width:210px">Seçilen nokta</div>'+
+        '<button data-act="longgo" style="width:100%;padding:9px 12px;border:0;border-radius:10px;background:#1e88e5;color:#fff;font:700 14px system-ui,sans-serif">Buraya rota oluştur</button>';
+      pp=new maplibregl.Popup({closeButton:true,offset:[0,-34],maxWidth:'240px'}).setLngLat([lng,lat]).setDOMContent(box).addTo(map);
+      pp.on('close',()=>{try{mk&&mk.remove()}catch(e){}mk=null});
+      try{
+        const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=tr&lat='+lat+'&lon='+lng);
+        const j=await r.json();
+        if(S.lp&&S.lp.lon===lng&&j&&j.display_name){
+          const nm=(j.name||j.display_name.split(',')[0]||'Seçilen nokta').trim();
+          S.lp.name=nm;const el=box.querySelector('#lpn');if(el)el.textContent=j.display_name.split(',').slice(0,3).join(',');
+        }
+      }catch(e){}
+    }
+    cc.addEventListener('pointerdown',e=>{
+      pts.add(e.pointerId);
+      if(pts.size>1||(e.pointerType==='mouse'&&e.button!==0)||S.nav){clear();return}
+      sx=e.clientX;sy=e.clientY;clear();
+      const r=cc.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+      tm=setTimeout(()=>{tm=null;const p=map.unproject([x,y]);show(p.lng,p.lat)},650);
+    });
+    cc.addEventListener('pointermove',e=>{if(tm&&Math.hypot(e.clientX-sx,e.clientY-sy)>8)clear()});
+    ['pointerup','pointercancel','pointerleave'].forEach(ev=>cc.addEventListener(ev,e=>{pts.delete(e.pointerId);clear()}));
+    cc.addEventListener('contextmenu',e=>e.preventDefault());
+    map.on('movestart',clear);
+    window.__closeLP=closeLP;
+  })();
+
   /* ---------- rota ---------- */
   async function getRoutes(locs){
     if(!locs || locs.length < 2 || !locs[0] || !locs[1] || !isFinite(locs[0][0]) || !isFinite(locs[1][0])){
@@ -4950,7 +4988,13 @@
   /* ---------- olaylar ---------- */
   document.addEventListener('click',async e=>{
     const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
-    if(a=='pick'){
+    if(a=='longgo'){
+      const L=S.lp;if(!L)return;
+      try{window.__closeLP&&window.__closeLP()}catch(e){}
+      S.name=L.name;$('#q').value=S.name;S.dest=[L.lon,L.lat];$('#res').innerHTML='';
+      speechSynthesis.cancel();await plan(await origin());
+    }
+    else if(a=='pick'){
       const x=S.sr[+b.dataset.i];$('#res').innerHTML='';
       S.name=x.name||x.display_name.split(',')[0];$('#q').value=S.name;S.dest=[+x.lon,+x.lat];
       saveFav(S.name,+x.lon,+x.lat);
