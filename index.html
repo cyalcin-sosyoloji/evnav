@@ -396,9 +396,44 @@
   /* ---------- arama ---------- */
   let st;
   $('#q').addEventListener('focus',()=>{if(!$('#q').value.trim())showFavsAndRecent()});
+  /* TomTom (worker /search) → olmazsa Nominatim yedek */
+  async function searchPlaces(q){
+    try{
+      const c=S.me?('&lat='+S.me[1]+'&lon='+S.me[0]):'';
+      const r=await wfetch('/search?q='+encodeURIComponent(q)+c,{},12000);
+      if(r.ok){const j=await r.json();
+        if(j&&Array.isArray(j.results)&&j.results.length)return j.results.slice(0,6).map(x=>{
+          const n=(x.poi&&x.poi.name)||'',f=(x.address&&x.address.freeformAddress)||'';
+          return {name:n||f.split(',')[0],display_name:n&&f?n+' — '+f:(n||f),lat:x.position.lat,lon:x.position.lon}})}
+    }catch(e){}
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));
+    return await r.json();
+  }
+  async function runSearch(q){
+    try{S.sr=await searchPlaces(q);
+      $('#res').innerHTML=S.sr.map((x,i)=>`<button data-act="pick" data-i="${i}">${esc(x.display_name)}</button>`).join('')||'<button disabled>Sonuç yok. Adresi daha ayrıntılı yazın.</button>'}catch{toast('Arama başarısız, tekrar deneyin')}
+  }
   $('#q').addEventListener('input',e=>{clearTimeout(st);const q=e.target.value.trim();if(q.length<3){showFavsAndRecent();return}
-    st=setTimeout(async()=>{try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));S.sr=await r.json();
-      $('#res').innerHTML=S.sr.map((x,i)=>`<button data-act="pick" data-i="${i}">${esc(x.display_name)}</button>`).join('')||'<button disabled>Sonuç yok. Adresi daha ayrıntılı yazın.</button>'}catch{toast('Arama başarısız, tekrar deneyin')}},600)});
+    st=setTimeout(()=>runSearch(q),800)});
+  $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(st);const q=e.target.value.trim();if(q.length>=2)runSearch(q)}});
+
+  /* sesli arama */
+  (function(){
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+    const b=document.createElement('button');b.id='mic';b.type='button';b.textContent='🎤';b.setAttribute('aria-label','Sesli arama');
+    b.style.cssText='position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;border-radius:50%;background:none;font-size:20px;cursor:pointer';
+    $('#top').appendChild(b);$('#q').style.paddingRight='50px';
+    let rec=null;
+    b.addEventListener('click',()=>{
+      if(rec){try{rec.stop()}catch(e){}return}
+      rec=new SR();rec.lang='tr-TR';rec.interimResults=false;rec.maxAlternatives=1;
+      b.textContent='🔴';
+      rec.onresult=ev=>{const t=ev.results[0][0].transcript.trim();$('#q').value=t;if(t.length>=2)runSearch(t)};
+      rec.onerror=ev=>{toast(ev.error==='not-allowed'?'Mikrofon izni verilmedi':'Ses algılanamadı')};
+      rec.onend=()=>{rec=null;b.textContent='🎤'};
+      try{rec.start()}catch(e){rec=null;b.textContent='🎤'}
+    });
+  })();
 
   let meMk;
   function setMe(p,fly){S.me=p;S.pickMode=false;if(!meMk){const el=document.createElement('div');el.style.cssText='width:16px;height:16px;border-radius:50%;background:#4a86ff;border:3px solid #fff;box-shadow:0 0 0 6px #4a86ff44';meMk=new maplibregl.Marker({element:el})}meMk.setLngLat(p).addTo(map);if(fly)map.flyTo({center:p,zoom:13})}
@@ -4287,16 +4322,9 @@
     G.msg=(m||'Bu hesaba izin verilmedi.')+' Başka bir hesapla dene.';
     gToken();
   }
+  /* Google girişi geçici olarak kapalı: doğrudan worker'a istek at */
   async function wfetch(path,opts,ms){
-    for(let k=0;k<2;k++){
-      const tok=await gToken();
-      if(!tok)throw new Error('giriş yapılamadı');
-      const r=await tfetch(getWorker()+path,{...opts,headers:{...((opts&&opts.headers)||{}),Authorization:'Bearer '+tok}},ms||30000);
-      if(r.status===401){gClear();continue}
-      if(r.status===403){gDenied(await r.clone().text());throw new Error('bu hesaba izin verilmedi')}
-      return r;
-    }
-    throw new Error('giriş doğrulanamadı');
+    return tfetch(getWorker()+path,opts||{},ms||30000);
   }
   /* ---------- Yönetici: izinli Gmail adreslerini yönet ---------- */
   async function admCall(path,body){
@@ -4337,6 +4365,7 @@
     o.style.display='grid';admRender();
   }
   async function checkAdmin(){
+    return; /* auth kapalı */
     if(window.AndroidBridge||!getWorker())return;
     try{
       const r=await wfetch('/me',{},20000);const j=await r.json();
