@@ -4417,7 +4417,6 @@
     const post=u=>()=>tfetch(u,{method:'POST',headers:H,body:AST_BODY});
     const tries=[];
     if(getWorker())tries.push(['Worker',()=>wfetch('/astor',{cache:'no-store'},20000)]);
-    if(location.protocol.startsWith('http'))tries.push(['Yerel sunucu (/api/astor)',()=>tfetch('/api/astor',{cache:'no-store'},15000)]);
     if(px)tries.push(['Kendi proxy (⚙)',post(px)]);
     tries.push(['Doğrudan',post(AST_API)]);
     tries.push(['corsproxy.io',post('https://corsproxy.io/?url='+encodeURIComponent(AST_API))]);
@@ -4435,12 +4434,6 @@
       return list;
     }catch(e){
       AS.err=(e.errors&&e.errors[0]&&e.errors[0].message)||String(e.message||e);
-      try{
-        const r=await tfetch('./astor.json?'+Date.now(),{},8000);const list=ok(await check(r));
-        const lm=Date.parse(r.headers.get('Last-Modified')||'')||Date.now();
-        AS.live=false;AS.ts=lm;await saveAstor(list,lm);
-        return list;
-      }catch{}
       AS.live=false;AS.failAt=Date.now();return null;
     }
   }
@@ -4476,13 +4469,6 @@
     }catch{return false}
   }
   setInterval(reloadFile,600000);
-  async function getAstorStations(){
-    await astorReady;
-    const fresh=AS.live&&Date.now()-AS.ts<120000;
-    const recentFail=AS.failAt&&Date.now()-AS.failAt<300000; // başarısızsa 5 dk boyunca tekrar bekletme
-    if(!fresh&&!recentFail){const l=await refreshAstor();if(l)return l}
-    return cachedAstor();
-  }
   function astorInfo(){
     if(AS.live)return 'Astor: canlı veri ✓';
     const ts=dataTs(),n=(FILE_LIST||ASTMEM||DEFAULT_ASTOR_SEED).length;
@@ -4641,9 +4627,6 @@
     }).join('')+(AS.live?'':'<div style="font-size:11px;color:#a66;margin-top:3px">⚠ Canlı durum alınamadı, bilgi eski olabilir'+((AS.nat||AS.err)?'<br>Sebep: '+esc(String(AS.nat||AS.err).slice(0,220)):'')+'</div>');
   }
 
-  function getViaSocketSummary(c){
-    return getCompactSocketSummary(c);
-  }
 
   /* ---------- Canlı durum yenileme: 5 dk'da bir + elle "Güncelle" butonu ---------- */
   const AST_EVERY=300000; // 5 dakika
@@ -4885,7 +4868,6 @@
   }
   function camTarget(spd,dm){S.sv=S.sv==null?spd:S.sv+(spd-S.sv)*.3;let tz=zoomForSpeed(S.sv);if(dm<350)tz+=Math.min(1,(350-dm)/350)*(S.sv<90?1:.6);S.tz=Math.min(19.8,tz)}
   function calcPad(){const H=innerHeight,mh=$('#man').offsetHeight+10,sh=$('#sheet').offsetHeight+10,t=2*(mh+(H-sh-mh)*.66)-H;S.pad=t>=0?{top:t,bottom:0,left:0,right:0}:{top:0,bottom:-t,left:0,right:0}}
-  function proj(r,p,b){let best=r.cum[b],bd=1e12;for(const i of [b-1,b]){if(i<0||i+1>=r.pts.length)continue;const a=r.pts[i],c=r.pts[i+1],k=Math.cos(a[1]*rad),ax=(c[0]-a[0])*k,ay=c[1]-a[1],px=(p[0]-a[0])*k,py=p[1]-a[1],t=Math.max(0,Math.min(1,(px*ax+py*ay)/(ax*ax+ay*ay||1e-12))),dx=px-t*ax,dy=py-t*ay,d=dx*dx+dy*dy;if(d<bd){bd=d;best=r.cum[i]+t*(r.cum[i+1]-r.cum[i])}}return best}
   const _ex=(dt,tau)=>1-Math.exp(-dt/tau),_la=(a,b,k)=>a+(((b-a+540)%360)-180)*k;
   let raf=0,tPrev=0;
   /* 60 fps: GPS noktaları arasında rota üzerinde ilerler; araç, yön, zoom, pitch yumuşak geçer */
@@ -5172,17 +5154,6 @@
   const RAD={cache:{},onRoute:[],known:new Map(),said:new Set(),tok:0,err:'',t:0};
   let IGO_SPEEDCAMS = null;
 
-  function parseRadars(j){
-    const arr=(j&&(j.results||j.items))||(Array.isArray(j)?j:[]);
-    const out=[];
-    arr.forEach(x=>{
-      const p=(x&&x.position)||x||{};
-      const lat=_num(p.lat!=null?p.lat:p.latitude),lon=_num(p.lon!=null?p.lon:(p.lng!=null?p.lng:p.longitude));
-      if(lat==null||lon==null)return;
-      out.push({id:String(x.id||(lat.toFixed(5)+','+lon.toFixed(5))),lat,lon,typeName:'Hız kamerası (TomTom)'});
-    });
-    return out;
-  }
   let IGO_WEB='';
   if(!window.AndroidBridge){
     fetch('speedcam.txt').then(r=>r.ok?r.text():'').then(t=>{
