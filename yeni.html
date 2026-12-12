@@ -284,6 +284,7 @@ function buildMap(adv){
   map.addListener('click',e=>{if($('#res').innerHTML.trim()){$('#res').innerHTML='';return}if(!S.nav)setDest(ll(e.latLng),'Seçilen nokta')});
   map.addListener('heading_changed',carRot);map.addListener('zoom_changed',carRot);
   map.addListener('dragstart',()=>{if(S.nav)pauseFollow()});
+  map.addListener('dragend',()=>{if(S.nav)scheduleResume()});
   map.addListener('idle',()=>{if(!S.route)renderNet()});
   dbg('4) harita oluşturuldu ('+(RAW?'gayriresmî karo':G.adv?'vektör':'raster')+')');
   try{if(S.route)redrawRoute();else renderNet();if(S.dest)S.dm=mk({position:S.dest,title:S.destName});if(S.me)setMeLL(S.me.lat,S.me.lng,S.hd)}catch(e){}
@@ -387,11 +388,25 @@ function redrawRoute(){
   const allPath=r.pts.map(p=>({lat:p[1],lng:p[0]}));
 
   if(S.traffic){
-    /* CANLI TRAFİK MODU: Lacivert kontur + %70 şeffaf mavi rota çizgisi.
-       Google Maps Canlı Trafik katmanındaki GERÇEK ZAMANLI kırmızı, turuncu ve yeşil trafik hatları
-       rota çizgisinin içinden net bir şekilde görünür! */
-    S.polyBorder=new G.Polyline({map,path:allPath,strokeColor:'#0c47a1',strokeWeight:10,strokeOpacity:.7,zIndex:3});
-    S.poly=new G.Polyline({map,path:allPath,strokeColor:'#1a73e8',strokeWeight:7,strokeOpacity:.3,zIndex:4});
+    /* GOOGLE NAVİGASYON TARZI CANLI TRAFİK ROTASI:
+       Yolun ortası %100 ŞEFFAFTIR (strokeOpacity: 0). Google Canlı Trafik çizgisini (Kırmızı, Turuncu, Yeşil) HİÇBİR ŞEKİLDE ÖRTMEDAN %100 ham haliyle gösterir!
+       Yolun kenarlarında hafif mavi rota çerçevesi ve yol üzerinde ilerleme yönünü gösteren mavi navigasyon okları (chevrons) yer alır. */
+    const arrowSymbol = {
+      path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+      scale: 2.6,
+      strokeColor: '#1d4ed8',
+      strokeWeight: 1.5,
+      fillColor: '#2563eb',
+      fillOpacity: 0.95
+    };
+    S.polyBorder=new G.Polyline({
+      map, path: allPath, strokeColor: '#1d4ed8', strokeWeight: 9, strokeOpacity: 0.4, zIndex: 3
+    });
+    S.poly=new G.Polyline({
+      map, path: allPath, strokeOpacity: 0,
+      icons: [{ icon: arrowSymbol, offset: '0', repeat: '26px' }],
+      zIndex: 5
+    });
   }else{
     /* Trafik kapalıyken: Standart canlı mavi rota */
     S.polyBorder=new G.Polyline({map,path:allPath,strokeColor:'#0d47a1',strokeWeight:9,strokeOpacity:.85,zIndex:3});
