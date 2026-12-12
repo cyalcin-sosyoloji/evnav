@@ -387,11 +387,11 @@ function redrawRoute(){
   const allPath=r.pts.map(p=>({lat:p[1],lng:p[0]}));
 
   if(S.traffic){
-    /* CANLI TRAFİK MODU: Koyu lacivert kontur + Yüksek şeffaflıklı rota penceresi.
+    /* CANLI TRAFİK MODU: Lacivert kontur + %70 şeffaf mavi rota çizgisi.
        Google Maps Canlı Trafik katmanındaki GERÇEK ZAMANLI kırmızı, turuncu ve yeşil trafik hatları
-       doğrudan rota çizgisinin İÇİNDE dinamik olarak parlar ve görünür! */
-    S.polyBorder=new G.Polyline({map,path:allPath,strokeColor:'#0f172a',strokeWeight:10,strokeOpacity:.75,zIndex:3});
-    S.poly=new G.Polyline({map,path:allPath,strokeColor:'#38bdf8',strokeWeight:6,strokeOpacity:.18,zIndex:4});
+       rota çizgisinin içinden net bir şekilde görünür! */
+    S.polyBorder=new G.Polyline({map,path:allPath,strokeColor:'#0c47a1',strokeWeight:10,strokeOpacity:.7,zIndex:3});
+    S.poly=new G.Polyline({map,path:allPath,strokeColor:'#1a73e8',strokeWeight:7,strokeOpacity:.3,zIndex:4});
   }else{
     /* Trafik kapalıyken: Standart canlı mavi rota */
     S.polyBorder=new G.Polyline({map,path:allPath,strokeColor:'#0d47a1',strokeWeight:9,strokeOpacity:.85,zIndex:3});
