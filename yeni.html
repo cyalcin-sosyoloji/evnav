@@ -8,7 +8,8 @@
   *{box-sizing:border-box}
   [hidden]{display:none!important}
   html,body{margin:0;height:100%;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
-  #map{position:fixed;inset:0}
+  /* Google konteynerin position'ını inline değiştirir; boyut inset'e değil açık width/height'a bağlı olmalı */
+  #map{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh}
   button{font:inherit;color:inherit;cursor:pointer}
   .card{background:var(--gl);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--bd);border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
   .btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;background:var(--pn)}
@@ -73,6 +74,7 @@
   <input id="keyin" placeholder="AIza..." autocomplete="off" spellcheck="false">
   <div style="display:flex"><button class="btn p" data-act="savekey">Kaydet</button></div>
 </div></div>
+<div id="dbg" style="position:fixed;left:8px;right:8px;bottom:140px;z-index:40;background:#000d;color:#fff;font:12px/1.5 monospace;padding:10px;border-radius:10px;white-space:pre-wrap;max-height:35vh;overflow:auto"></div>
 <div id="toast"></div>
 
 <script>
@@ -84,8 +86,11 @@ const CFG={
 
 /* ================= Yardımcılar ================= */
 const $=s=>document.querySelector(s);
+function dbg(t){const e=document.getElementById('dbg');if(e)e.textContent+=t+'\n'}
 const S={me:null,dest:null,destName:'',route:null,steps:[],si:0,nav:false,watch:null,traffic:false,poly:null,dm:null,mm:null};
 let map,G={};
+/* Taban harita: varsayılan resmî API rasterı (test.html ile aynı yapı). ?tiles=raw gayriresmî karo, ?vector=1 vektör harita */
+const RAW=new URLSearchParams(location.search).get('tiles')==='raw';
 function toast(t,ms){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||3000)}
 const ll=p=>p?(typeof p.lat==='function'?{lat:p.lat(),lng:p.lng()}:{lat:p.lat,lng:p.lng}):null;
 function dist(a,b){const R=6371000,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r;
@@ -125,24 +130,70 @@ function loadMaps(key){
     document.head.append(s);
   });
 }
-window.gm_authFailure=()=>{toast('API anahtarı reddedildi (kısıtlama/etkin API kontrol edin)',6000);$('#keybox').hidden=false};
+window.gm_authFailure=()=>{dbg('HATA: gm_authFailure (anahtar reddedildi)');toast('API anahtarı reddedildi (kısıtlama/etkin API kontrol edin)',6000);$('#keybox').hidden=false};
 
+function setRaw(traffic){
+  const id='raw'+(traffic?1:0);
+  const lyr=traffic?'m@221000000,traffic':'m@221000000';
+  map.mapTypes.set(id,new G.ImageMapType({
+    name:id,tileSize:new google.maps.Size(256,256),maxZoom:20,minZoom:2,
+    getTileUrl:(c,z)=>{const n=1<<z;const x=((c.x%n)+n)%n;if(c.y<0||c.y>=n)return '';
+      return 'https://mt'+((x+c.y)%4)+'.google.com/vt?lyrs='+lyr+'&hl=tr&x='+x+'&y='+c.y+'&z='+z}
+  }));
+  map.setMapTypeId(id);
+}
+function hasGL(){try{const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}}
+function buildMap(adv){
+  G.adv=adv&&!RAW&&hasGL();
+  const el=$('#map');el.innerHTML='';
+  const o={center:{lat:39,lng:35},zoom:6,disableDefaultUI:true,gestureHandling:'greedy',clickableIcons:false};
+  if(G.adv){o.mapId='DEMO_MAP_ID';o.colorScheme=(google.maps.ColorScheme&&google.maps.ColorScheme.FOLLOW_SYSTEM)||'FOLLOW_SYSTEM'}
+  else o.renderingType='RASTER';
+  map=new G.Map(el,o);
+  if(RAW)setRaw(S.traffic);
+  G.traffic=new G.TrafficLayer();
+  if(S.traffic)G.traffic.setMap(map);
+  S.mm=null;S.dm=null;
+  map.addListener('click',e=>{if(!S.nav)setDest(ll(e.latLng),'Seçilen nokta')});
+  dbg('4) harita oluşturuldu ('+(RAW?'gayriresmî karo':G.adv?'vektör':'raster')+')');
+}
+/* marker: vektörde AdvancedMarker, rasterda klasik Marker */
+function mk(o){
+  if(G.adv){
+    const m=new G.AdvancedMarkerElement({map,position:o.position,title:o.title,content:o.content,zIndex:o.zIndex});
+    return {set:p=>{m.position=p},rm:()=>{m.map=null}};
+  }
+  const m=new G.Marker({map,position:o.position,title:o.title,zIndex:o.zIndex,
+    icon:o.me?{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:'#1a73e8',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}:undefined});
+  return {set:p=>m.setPosition(p),rm:()=>m.setMap(null)};
+}
 async function init(){
+  dbg('SÜRÜM v9 · '+location.origin+' · WebGL='+hasGL());
+  dbg('1) anahtar aranıyor…');
   const key=await getKey();
-  if(!key){$('#keybox').hidden=false;return}
+  if(!key){$('#keybox').hidden=false;toast('Anahtar alınamadı: /gmapskey yanıt vermedi, anahtarı elle girin',6000);return}
+  dbg('2) anahtar alındı: '+key.slice(0,6)+'… — Maps yükleniyor');
   try{await loadMaps(key)}catch(e){toast(e.message,5000);return}
+  dbg('3) Maps betiği yüklendi');
   const maps=await google.maps.importLibrary('maps');
   const marker=await google.maps.importLibrary('marker');
   const places=await google.maps.importLibrary('places');
+  await google.maps.importLibrary('core');
   G={...maps,...marker,...places};
 
-  map=new G.Map($('#map'),{
-    center:{lat:39,lng:35},zoom:6,
-    mapId:'DEMO_MAP_ID',                         // kendi Map ID'nizle değiştirin
-    colorScheme:google.maps.ColorScheme.FOLLOW_SYSTEM,
-    disableDefaultUI:true,gestureHandling:'greedy',clickableIcons:false
-  });
-  G.traffic=new G.TrafficLayer();
+  buildMap(new URLSearchParams(location.search).get('vector')==='1');
+  let ok=false;
+  const watch=()=>{
+    map.addListener('tilesloaded',()=>{ok=true;dbg('5) harita karoları yüklendi ✔')});
+    setTimeout(()=>{
+      if(ok)return;
+      const r=$('#map').getBoundingClientRect();
+      dbg('! 8 sn içinde karo gelmedi. kutu='+Math.round(r.width)+'x'+Math.round(r.height)+' webgl='+hasGL()+' vektör='+G.adv);
+      if(G.adv){dbg('→ yedek: klasik (raster) harita deneniyor');buildMap(false);watch()}
+      else{document.getElementById('dbg').style.display='block';dbg('→ Raster da çizilmedi: anahtar/fatura/API sorunu olabilir. F12 konsoluna bakın.')}
+    },8000);
+  };
+  watch();
 
   /* arama kutusu (Places API New) */
   const ac=new G.PlaceAutocompleteElement({includedRegionCodes:['tr']});
@@ -155,15 +206,14 @@ async function init(){
       setDest(ll(place.location),place.displayName||place.formattedAddress||'Hedef');
     }catch(err){toast('Yer alınamadı: '+err.message)}
   });
-  map.addListener('click',e=>{if(!S.nav)setDest(ll(e.latLng),'Seçilen nokta')});
   locate(false);
 }
 
 /* ================= Konum ================= */
 function setMe(pos){
   S.me={lat:pos.coords.latitude,lng:pos.coords.longitude};
-  if(!S.mm){const d=document.createElement('div');d.className='me';S.mm=new G.AdvancedMarkerElement({map,position:S.me,content:d,zIndex:10})}
-  else S.mm.position=S.me;
+  if(!S.mm){const d=document.createElement('div');d.className='me';S.mm=mk({position:S.me,content:d,zIndex:10,me:true})}
+  else S.mm.set(S.me);
 }
 function locate(center){
   return new Promise(res=>{
@@ -176,13 +226,13 @@ function locate(center){
 /* ================= Hedef + Rota ================= */
 function setDest(pos,name){
   S.dest=pos;S.destName=name;
-  if(S.dm)S.dm.map=null;
-  S.dm=new G.AdvancedMarkerElement({map,position:pos,title:name});
+  if(S.dm)S.dm.rm();
+  S.dm=mk({position:pos,title:name});
   routeTo();
 }
 function clearRoute(){
   if(S.poly){S.poly.setMap(null);S.poly=null}
-  if(S.dm){S.dm.map=null;S.dm=null}
+  if(S.dm){S.dm.rm();S.dm=null}
   S.dest=null;S.route=null;S.steps=[];$('#sheet').hidden=true;
 }
 async function routeTo(){
@@ -254,7 +304,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act;
   if(a==='loc')locate(true);
-  else if(a==='traffic'){S.traffic=!S.traffic;G.traffic.setMap(S.traffic?map:null);b.classList.toggle('on',S.traffic);toast(S.traffic?'Canlı trafik açık':'Canlı trafik kapalı')}
+  else if(a==='traffic'){S.traffic=!S.traffic;if(RAW)setRaw(S.traffic);else G.traffic.setMap(S.traffic?map:null);b.classList.toggle('on',S.traffic);toast(S.traffic?'Canlı trafik açık':'Canlı trafik kapalı')}
   else if(a==='lay')toggleLayout();
   else if(a==='start')startNav();
   else if(a==='stop'){stopNav();clearRoute()}
@@ -262,6 +312,9 @@ document.addEventListener('click',e=>{
   else if(a==='savekey'){const v=$('#keyin').value.trim();if(v){try{localStorage.setItem('gkey',v)}catch(e){}location.reload()}}
 });
 
-init();
+init().catch(e=>{console.error(e);dbg('HATA: '+(e&&e.stack||e))});
+addEventListener('unhandledrejection',e=>{dbg('HATA: '+(e.reason&&e.reason.message||e.reason))});
+addEventListener('error',e=>dbg('HATA: '+e.message));
+const _ce=console.error;console.error=function(...a){try{dbg('Google: '+a.join(' ').slice(0,400));const d=document.getElementById('dbg');if(d)d.style.display='block'}catch(x){}_ce.apply(console,a)};
 </script>
 </body></html>
