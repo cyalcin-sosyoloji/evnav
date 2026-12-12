@@ -195,7 +195,7 @@ const getWorker=()=>WORKER;
 /* ================= Yardımcılar ================= */
 const $=s=>document.querySelector(s);
 function dbg(t){console.log('[gogle] '+t)}
-const S={me:null,dest:null,destName:'',route:null,steps:[],si:0,nav:false,watch:null,traffic:false,poly:null,dm:null,mm:null,
+const S={me:null,dest:null,destName:'',route:null,steps:[],si:0,nav:false,watch:null,traffic:false,poly:null,polyBorder:null,dm:null,mm:null,
   astor:[],trugo:[],stations:[],mk:[],sim:false,mult:1,idx:0,d:0,da:0,pos:null,off:0,rrId:0,rrAt:0,
   activeVia:null,viaName:null,viaReached:false,voice:true,allCh:false,allT:0,timer:null,lock:null};
 let map,G={};
@@ -274,7 +274,7 @@ function buildMap(adv){
   const el=$('#map');el.innerHTML='';el.classList.toggle('dk',!!S.night&&!G.adv);
   const pv=map?{c:map.getCenter(),z:map.getZoom(),h:map.getHeading()||0,t:map.getTilt()||0}:null;
   const o={center:pv?pv.c:{lat:39,lng:35},zoom:pv?pv.z:6,heading:pv?pv.h:0,tilt:pv?pv.t:0,disableDefaultUI:true,gestureHandling:'greedy',clickableIcons:false};
-  if(G.adv){o.mapId='DEMO_MAP_ID';o.colorScheme=S.night?'DARK':'LIGHT'}
+  if(G.adv){o.mapId='DEMO_MAP_ID';o.renderingType='VECTOR';o.colorScheme=S.night?'DARK':'LIGHT'}
   else o.renderingType='RASTER';
   map=new G.Map(el,o);
   if(RAW)setRaw(S.traffic);
@@ -283,6 +283,7 @@ function buildMap(adv){
   S.mm=null;S.dm=null;S.mk=[];S.poly=null;G.iw=null;G.dl=null;
   map.addListener('click',e=>{if($('#res').innerHTML.trim()){$('#res').innerHTML='';return}if(!S.nav)setDest(ll(e.latLng),'Seçilen nokta')});
   map.addListener('heading_changed',carRot);map.addListener('zoom_changed',carRot);
+  map.addListener('dragstart',()=>{if(S.nav)pauseFollow()});
   map.addListener('idle',()=>{if(!S.route)renderNet()});
   dbg('4) harita oluşturuldu ('+(RAW?'gayriresmî karo':G.adv?'vektör':'raster')+')');
   try{if(S.route)redrawRoute();else renderNet();if(S.dest)S.dm=mk({position:S.dest,title:S.destName});if(S.me)setMeLL(S.me.lat,S.me.lng,S.hd)}catch(e){}
@@ -367,8 +368,8 @@ function carIcon(rot){
 function carRot(){
   if(!S.mm||!map)return;
   const z=map.getZoom()||15,k=Math.max(.5,Math.min(.95,.5+.1*(z-14))),fx=$('#carfix');
-  /* takip modu (vektör harita): harita gidiş yönüne döner, araç ekrana sabit ve hep yukarı bakar */
-  if(S.nav&&S.follow&&G.adv){
+  /* takip modu: harita gidiş yönüne döner (heading-up), araç ekranın alt kısmında sabit durur ve hep yukarı bakar */
+  if(S.nav&&S.follow){
     if(!fx.firstChild)fx.innerHTML=CAR_SVG;
     fx.hidden=false;fx.firstChild.style.transform='scale('+k.toFixed(2)+')';
     if(S.carEl)S.carEl.style.display='none';return;
@@ -378,7 +379,22 @@ function carRot(){
   if(G.adv&&S.carEl)S.carEl.firstChild.style.transform='rotate('+rel.toFixed(1)+'deg) scale('+k.toFixed(2)+')';
   else if(!G.adv&&S.mm.ic&&(S.lr==null||Math.abs(((rel-S.lr+540)%360)-180)>3)){S.lr=rel;S.mm.ic(carIcon(rel))}
 }
-function redrawRoute(){const r=S.route;if(!r)return;S.poly=new G.Polyline({map,path:r.pts.map(p=>({lat:p[1],lng:p[0]})),strokeColor:'#1a73e8',strokeWeight:8,strokeOpacity:.95});placeCh(r)}
+function redrawRoute(){
+  const r=S.route;if(!r)return;
+  if(S.polyBorder){S.polyBorder.setMap(null);S.polyBorder=null}
+  if(S.poly){S.poly.setMap(null);S.poly=null}
+  const path=r.pts.map(p=>({lat:p[1],lng:p[0]}));
+  if(S.traffic){
+    /* Canlı trafik açıkken: kenarlık + yarı saydam iç çizgi (altındaki trafik renkleri net görünür) */
+    S.polyBorder=new G.Polyline({map,path,strokeColor:'#0a3891',strokeWeight:10,strokeOpacity:.65,zIndex:3});
+    S.poly=new G.Polyline({map,path,strokeColor:'#3b82f6',strokeWeight:5,strokeOpacity:.35,zIndex:4});
+  }else{
+    /* Trafik kapalıyken: belirgin mavi rota çizgisi */
+    S.polyBorder=new G.Polyline({map,path,strokeColor:'#0d47a1',strokeWeight:9,strokeOpacity:.85,zIndex:3});
+    S.poly=new G.Polyline({map,path,strokeColor:'#1a73e8',strokeWeight:6,strokeOpacity:.95,zIndex:4});
+  }
+  placeCh(r);
+}
 const setMe=pos=>setMeLL(pos.coords.latitude,pos.coords.longitude);
 function locate(center){
   return new Promise(res=>{
@@ -941,6 +957,7 @@ function setDest(pos,name){
   routeTo();
 }
 function clearRoute(){
+  if(S.polyBorder){S.polyBorder.setMap(null);S.polyBorder=null}
   if(S.poly){S.poly.setMap(null);S.poly=null}
   if(S.dm){S.dm.rm();S.dm=null}
   S.mk.forEach(m=>m.rm());S.mk=[];
@@ -995,8 +1012,7 @@ async function routeTo(via){
     if(id!==S.rrId)return;
     const r=buildRoute(j.trip);
     S.route=r;S.said={};S.dd=null;S.snap=true;S.vm=0;S.ta=0;S.steps=r.steps;S.si=0;S.idx=0;S.d=0;S.da=0;S.off=0;S.rrAt=Date.now();SL.reset();
-    if(S.poly)S.poly.setMap(null);
-    S.poly=new G.Polyline({map,path:r.pts.map(p=>({lat:p[1],lng:p[0]})),strokeColor:'#1a73e8',strokeWeight:8,strokeOpacity:.95});
+    redrawRoute();
     if(!S.nav){
       const bd=new google.maps.LatLngBounds();r.pts.forEach(p=>bd.extend({lat:p[1],lng:p[0]}));
       map.fitBounds(bd,{top:90,bottom:150,left:40,right:80});
@@ -1249,17 +1265,22 @@ function backCh(){const el=$('#chs');S.allCh=false;clearTimeout(S.allT);if(el){e
 
   
 
-/* ================= Kamera + manevra çekirdeği (index.html mantığı) ================= */
+/* ================= Kamera + manevra çekirdeği (Yandex/Google Navigasyon Mantığı) ================= */
 const ZS=[[0,18],[15,17.8],[30,17.4],[45,17],[60,16.6],[80,15.6],[100,14.9],[120,14.4],[140,14.2],[160,13.9]];
 function zoomForSpeed(v){if(v<=0)return ZS[0][1];for(let i=1;i<ZS.length;i++)if(v<=ZS[i][0]){const a=ZS[i-1],b=ZS[i];return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0])}return ZS[ZS.length-1][1]}
 let resumeT=0,_lf=null;
 function pauseFollow(){if(!S.nav)return;clearTimeout(resumeT);if(S.follow){S.follow=false;$('#rc').hidden=false}}
-function resumeFollow(){clearTimeout(resumeT);if(!S.nav)return;S.z=map.getZoom()||S.z;S.cb=map.getHeading()||S.cb;S.pt=map.getTilt()||S.pt;S.follow=true;$('#rc').hidden=true}
+function resumeFollow(){
+  clearTimeout(resumeT);if(!S.nav)return;
+  S.z=Math.max(16,map.getZoom()||S.z);
+  S.cb=S.dh!=null?S.dh:(map.getHeading()||0);
+  S.pt=60;
+  S.follow=true;
+  $('#rc').hidden=true;
+  if(!G.adv){const me=$('#map');if(me)me.style.transformOrigin='50% 68vh'}
+}
 function scheduleResume(){if(!S.nav)return;clearTimeout(resumeT);resumeT=setTimeout(resumeFollow,6000)}
-{const m=$('#map'),o={passive:true,capture:true};
- ['touchstart','mousedown'].forEach(e=>m.addEventListener(e,pauseFollow,o));
- ['touchend','touchcancel'].forEach(e=>m.addEventListener(e,ev=>{if(!ev.touches||!ev.touches.length)scheduleResume()},o));
- m.addEventListener('mouseup',scheduleResume,o);m.addEventListener('wheel',()=>{pauseFollow();scheduleResume()},o)}
+
 function startCam(){cancelAnimationFrame(S.raf);S.tp=0;S.raf=requestAnimationFrame(camFrame)}
 /* 60 fps: araç ve kamera GPS noktaları arasında yumuşak ilerler; harita gidiş yönüne döner (heading-up) */
 function camFrame(ts){
@@ -1273,13 +1294,22 @@ function camFrame(ts){
     S.dd=Math.max(0,Math.min(r.dist-1,S.dd));
     p=at(r,S.dd);hd=brg(p,at(r,Math.min(r.dist,S.dd+15)));S.dp=p;
   }else{const f=S.free,d=S.dp||f,k=ex(300);p=S.dp=[d[0]+(f[0]-d[0])*k,d[1]+(f[1]-d[1])*k];hd=S.gh}
-  S.dh=S.dh==null?hd:la(S.dh,hd,ex(180));S.hd=S.dh;
+  S.dh=S.dh==null?hd:la(S.dh,hd,ex(100));S.hd=S.dh;
   S.mm.set({lat:p[1],lng:p[0]});
   if(S.follow){
-    S.cb=S.cb==null?S.dh:la(S.cb,S.dh,ex(450));
-    S.z+=(S.tz-S.z)*ex(700);S.pt+=((S.z>15.5?60:52)-S.pt)*ex(700);
-    /* kamera merkezi = araç; harita kutusu büyük olduğu için araç ekranın alt kısmında görünür */
-    try{map.moveCamera({center:{lat:p[1],lng:p[0]},zoom:S.z,heading:S.cb,tilt:S.pt})}catch(e){}
+    S.cb=S.cb==null?S.dh:la(S.cb,S.dh,ex(150));
+    S.z+=(S.tz-S.z)*ex(400);S.pt+=((S.z>15.5?60:52)-S.pt)*ex(400);
+    if(G.adv){
+      try{map.moveCamera({center:{lat:p[1],lng:p[0]},zoom:S.z,heading:S.cb,tilt:S.pt})}catch(e){}
+    }else{
+      try{
+        map.setCenter({lat:p[1],lng:p[0]});
+        map.setZoom(Math.round(S.z));
+        const mapEl=$('#map');
+        mapEl.style.transformOrigin='50% 68vh';
+        mapEl.style.transform='rotate('+(-S.cb.toFixed(1))+'deg) scale(1.4)';
+      }catch(e){}
+    }
   }
   carRot();
 }
@@ -1375,13 +1405,19 @@ function startNav(sim){
   if(!S.route)return;
   if(!sim&&!navigator.geolocation)return;
   const r=S.route;
+  const p0=r.pts[0],p1=r.pts[Math.min(15,r.pts.length-1)];
+  const initHd=brg(p0,p1);
   S.nav=true;S.sim=!!sim;S.si=0;S.idx=0;S.d=0;S.da=0;S.off=0;S.pos=null;S.allCh=false;SL.reset();
-  S.said={};S.follow=true;S.dp=null;S.dh=null;S.cb=null;S.svs=null;S.dd=null;S.snap=true;S.vm=0;S.ta=0;S.tf=performance.now();document.body.classList.add('nav');setTimeout(()=>{try{google.maps.event.trigger(map,'resize')}catch(e){}},60);S.z=Math.max(map.getZoom()||16,16);S.tz=S.z;S.pt=map.getTilt()||0;_lf=null;$('#rc').hidden=true;
+  S.said={};S.follow=true;S.dp=p0;S.dh=initHd;S.cb=initHd;S.hd=initHd;S.svs=sim?60*S.mult:0;
+  S.dd=0;S.snap=true;S.vm=0;S.ta=0;S.tf=performance.now();
+  document.body.classList.add('nav');
+  setTimeout(()=>{try{google.maps.event.trigger(map,'resize')}catch(e){}},60);
+  S.z=17.5;S.tz=17.5;S.pt=60;_lf=null;$('#rc').hidden=true;
   if(G.iw)G.iw.close();
   $('#top').hidden=true;$('#man').hidden=false;$('#hud').hidden=false;
   renderNav();updateMan(0);setSH();say('Rota başlıyor.',2);startCam();
   if(sim){
-    onFix({lat:r.pts[0][1],lng:r.pts[0][0],spd:60*S.mult,head:brg(r.pts[0],r.pts[1]),sim:true,d:0});
+    onFix({lat:p0[1],lng:p0[0],spd:60*S.mult,head:initHd,sim:true,d:0});
     S.timer=setInterval(simStep,500);
   }else{
     S.watch=navigator.geolocation.watchPosition(p=>onFix({lat:p.coords.latitude,lng:p.coords.longitude,spd:p.coords.speed==null?null:p.coords.speed*3.6,head:p.coords.heading}),e=>toast('Konum hatası'),{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
@@ -1401,7 +1437,10 @@ function stopNav(){
   if(S.watch!=null){navigator.geolocation.clearWatch(S.watch);S.watch=null}
   try{S.lock&&S.lock.release()}catch(e){}S.lock=null;
   $('#top').hidden=false;$('#man').hidden=true;$('#hud').hidden=true;$('#hud').classList.remove('over');
-  cancelAnimationFrame(S.raf);clearTimeout(resumeT);$('#carfix').hidden=true;document.body.classList.remove('nav');setTimeout(()=>{try{google.maps.event.trigger(map,'resize')}catch(e){}},60);$('#rc').hidden=true;try{speechSynthesis.cancel()}catch(e){}
+  cancelAnimationFrame(S.raf);clearTimeout(resumeT);$('#carfix').hidden=true;document.body.classList.remove('nav');
+  setTimeout(()=>{try{google.maps.event.trigger(map,'resize')}catch(e){}},60);
+  $('#rc').hidden=true;try{speechSynthesis.cancel()}catch(e){}
+  const mapEl=$('#map');if(mapEl){mapEl.style.transform='';mapEl.style.transformOrigin=''}
   try{map.moveCamera({tilt:0,heading:0})}catch(e){}
   SL.reset();
   showSheet();
@@ -1432,7 +1471,7 @@ async function act(a,b){
   else if(a==='fbk-share'){const t=$('#fbk-t').value;try{if(window.AndroidBridge&&AndroidBridge.shareText)AndroidBridge.shareText(t);else if(navigator.share)navigator.share({text:t});else toast('Paylaşma desteklenmiyor')}catch(e){toast('Paylaşılamadı')}}
   else if(a==='fbk-paste'){const t=await pasteTxt();if(t){$('#fbk-t').value=t;$('#fbk-s').textContent=parseFavText(t).length+' geçerli satır bulundu'}else toast('Panoda metin yok')}
   else if(a==='fbk-import'){const it=parseFavText($('#fbk-t').value);if(!it.length){toast('Geçerli satır bulunamadı (enlem, boylam isim)');return}const r=mergeFavs(it);$('#fbk-t').value=favToText();$('#fbk-s').textContent=getFavs().length+' favori kayıtlı';toast(r.added+' eklendi'+(r.renamed?', '+r.renamed+' ismi güncellendi':''))}
-  else if(a==='traffic'){S.traffic=!S.traffic;if(RAW)setRaw(S.traffic);else G.traffic.setMap(S.traffic?map:null);b.classList.toggle('on',S.traffic);toast(S.traffic?'Canlı trafik açık':'Canlı trafik kapalı')}
+  else if(a==='traffic'){S.traffic=!S.traffic;if(RAW)setRaw(S.traffic);else G.traffic.setMap(S.traffic?map:null);b.classList.toggle('on',S.traffic);if(S.route)redrawRoute();toast(S.traffic?'Canlı trafik açık':'Canlı trafik kapalı')}
   else if(a==='lay')toggleLayout();
   else if(a==='start')startNav(false);
   else if(a==='sim')startNav(true);
