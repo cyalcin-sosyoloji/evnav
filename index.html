@@ -95,6 +95,7 @@
     .maplibregl-popup-content button.trugo-pbtn{background:#1e88e5;color:#fff}
     @media (prefers-reduced-motion:reduce){#man svg{transition:none}}
     #res{max-height:min(60vh,440px);overflow-y:auto}
+    #res [data-act=quick]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
     #fbk{position:fixed;inset:0;background:#0009;z-index:50;display:grid;place-items:center;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
     #fbk[hidden]{display:none}
     #fbk .card{width:100%;max-width:520px;padding:12px;display:flex;flex-direction:column;gap:8px;max-height:100%}
@@ -281,7 +282,7 @@
     let html='<div style="padding:6px 12px;font-size:12px;font-weight:600;color:var(--mu);">Hızlı Erişim (Ev/İş için uzun basarak güncelleyin)</div>';
     html+=defaults.map(d=>{
       const saved=localStorage.getItem('evnav_'+d.isDef);
-      return `<button data-act="quick" data-type="${d.isDef}" data-saved="${saved?1:0}" oncontextmenu="event.preventDefault();updateQuick('${d.isDef}','${d.name}');return false;" title="Uzun basarak güncelleyin">${d.name} ${saved?'('+JSON.parse(saved).name+')':'- Tıkla Konum Ata'}</button>`;
+      return `<button data-act="quick" data-type="${d.isDef}" data-saved="${saved?1:0}" title="Uzun basarak güncelleyin">${d.name} ${saved?'('+JSON.parse(saved).name+')':'- Tıkla Konum Ata'}</button>`;
     }).join('');
     html+='<button data-act="fav-backup">💾 Favorileri yedekle / içe aktar</button>';
     if(favs.length){
@@ -303,6 +304,23 @@
       showFavsAndRecent();
     }
   }
+
+  /* Ev/İş uzun basma (iOS Safari contextmenu olayı göndermez) */
+  (function(){
+    const res=$('#res');let t=null,done=false,x=0,y=0;
+    const clear=()=>{clearTimeout(t);t=null};
+    const run=b=>{clear();if(done)return;done=true;updateQuick(b.dataset.type)};
+    res.addEventListener('pointerdown',e=>{
+      clear();done=false;
+      const b=e.target.closest('[data-act="quick"]');if(!b||e.button!==0)return;
+      x=e.clientX;y=e.clientY;t=setTimeout(()=>run(b),600);
+    });
+    res.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x,e.clientY-y)>10)clear()});
+    ['pointerup','pointercancel','pointerleave'].forEach(n=>res.addEventListener(n,clear));
+    res.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-act="quick"]');if(b){e.preventDefault();run(b)}});
+    /* uzun basıştan sonraki tıklama rota başlatmasın */
+    res.addEventListener('click',e=>{if(done&&e.target.closest('[data-act="quick"]')){e.preventDefault();e.stopPropagation()}done=false},true);
+  })();
 
   /* ---------- geometri ---------- */
   const R=6371000,rad=Math.PI/180;
