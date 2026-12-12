@@ -679,6 +679,9 @@
   }
   async function reroute(p,via){
     toast('Rota yeniden hesaplanıyor…');
+    const rrId=S.rr=Date.now();
+    if(S.nav){VQ.q=null;window.speechSynthesis&&speechSynthesis.cancel();
+      if(rrId-(S.rrSaid||0)>15000){S.rrSaid=rrId;say('Rota yeniden hesaplanıyor.',2)}}
     if(!via&&S.nav&&S.activeViaStation&&!S.viaReached)via=S.activeViaStation;
     if(via&&via!==S.activeViaStation)S.viaReached=false;
     try{
@@ -691,6 +694,7 @@
       if(!via){await fetchCh(cur())}placeCh(cur());
       S.nav?renderNav():(fit(),renderPreview())
     }catch(e){toast(e.message)}
+    finally{if(S.rr===rrId)S.rr=0}
   }
 
   /* ---------- Kesintisiz Yerleşik Seed Veritabanı + Canlı Arka Plan Güncelleme ---------- */
@@ -4878,7 +4882,7 @@
     return noStreet(m.verbal_pre_transition_instruction||m.instruction,m).replace(/[.!]+$/,'').toLocaleLowerCase('tr-TR')}
   function vtxt(r,mi,dm,st){const m=r.mans[mi],nx=r.mans[mi+1];let a=VA(m);
     if(m.type>=4&&m.type<=6)return st==2?cap(a)+'.':spk(dm)+' sonra hedefe varacaksınız.';
-    if(nx&&(nx.type<4||nx.type>6)&&r.cum[nx.idx]-r.cum[m.idx]<180)a+=', ardından '+VA(nx);
+    if(nx&&!(m.type==26&&nx.type==27&&m.roundabout_exit_count)&&(nx.type<4||nx.type>6)&&r.cum[nx.idx]-r.cum[m.idx]<180)a+=', ardından '+VA(nx);
     return st==2?'Şimdi '+a+'.':spk(dm)+' sonra, '+a+'.'}
 
   /* ---------- navigasyon ---------- */
@@ -4957,9 +4961,10 @@
     const pg=r.cum[b]+bt*(r.cum[b+1]-r.cum[b]);
     /* rotaya yakın ama sürekli ters yönde gidiliyorsa (rota dışı U dönüşü) yeniden hesapla */
     S.wrong=(wp&&bd<60)?(S.wrong|0)+1:0;
-    if(!S.sim&&S.wrong>=4){S.wrong=0;S.off=0;S.pos=p;return reroute(p)}
+    const busy=S.rr&&Date.now()-S.rr<15000;
+    if(!S.sim&&!busy&&S.wrong>=4){S.wrong=0;S.off=0;S.pos=p;return reroute(p)}
     S.off=bd>60?S.off+1:0;
-    if(!S.sim&&S.off>=4){S.off=0;S.pos=p;return reroute(p)}
+    if(!S.sim&&!busy&&S.off>=4){S.off=0;S.pos=p;return reroute(p)}
     S.idx=b;S.pos=p;
     const snap=bd<40;
     if(snap){const ta=pg;if(S.da==null||!S.snap){S.da=ta;S.vm=0}else{const v=Math.max(0,Math.min(250,(ta-S.ta)/Math.max(.1,(nt-S.tf)/1000)));S.vm+=(v-S.vm)*.5}S.ta=ta}
@@ -4991,7 +4996,11 @@
     }
 
     const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500,v*60),sd=S.said[m.idx]|0;
-    if(dm<near&&!(sd&2)){S.said[m.idx]=7;say(vtxt(r,mi,dm,2),2)}
+    const mute=busy||(!S.sim&&(S.off>0||S.wrong>0));
+    /* çıkış numarası söylendiyse ayrıca "kavşaktan çıkın" deme */
+    const pm=r.mans[mi-1];
+    if(mute||(m.type==27&&pm&&pm.type==26&&pm.roundabout_exit_count)){}
+    else if(dm<near&&!(sd&2)){S.said[m.idx]=7;say(vtxt(r,mi,dm,2),2)}
     else if(dm<far&&!(sd&3)){S.said[m.idx]=sd|5;say(vtxt(r,mi,dm,1),1)}
     else if(v>20&&dm<early&&dm>far+250&&!(sd&4)){S.said[m.idx]=sd|4;say(vtxt(r,mi,dm,1),1)}
     if(S.follow)camTarget(spd,dm);
