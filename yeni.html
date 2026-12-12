@@ -1026,7 +1026,25 @@ async function routeTo(via){
     const locs=[{lat:S.me.lat,lon:S.me.lng,type:'break'}];
     if(via)locs.push({lat:via.lat,lon:via.lon,type:'break'});
     locs.push({lat:S.dest.lat,lon:S.dest.lng,type:'break'});
-    const body={locations:locs,costing:'auto',directions_options:{language:'tr-TR',units:'kilometers'},alternates:0};
+    const body={
+      locations:locs,
+      costing:'auto',
+      costing_options:{
+        auto:{
+          use_highways:1.0,
+          use_tolls:1.0,
+          use_ferry:1.0,
+          maneuver_penalty:12,
+          service_penalty:25,
+          service_factor:2.5,
+          residential_penalty:6,
+          unpaved_penalty:150,
+          private_access_penalty:300
+        }
+      },
+      directions_options:{language:'tr-TR',units:'kilometers'},
+      alternates:0
+    };
     const res=await fetch(WORKER+'/route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const j=await res.json();
     if(!j||!j.trip)throw new Error((j&&(j.error||j.status_message))||('rota yanıtı boş (HTTP '+res.status+')'));
