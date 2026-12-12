@@ -1266,13 +1266,13 @@ function backCh(){const el=$('#chs');S.allCh=false;clearTimeout(S.allT);if(el){e
   
 
 /* ================= Kamera + manevra çekirdeği (Yandex/Google Navigasyon Mantığı) ================= */
-const ZS=[[0,18],[15,17.8],[30,17.4],[45,17],[60,16.6],[80,15.6],[100,14.9],[120,14.4],[140,14.2],[160,13.9]];
+const ZS=[[0,19.5],[15,19.2],[30,18.8],[45,18.4],[60,18.0],[80,17.2],[100,16.4],[120,15.6],[140,15.0],[160,14.5]];
 function zoomForSpeed(v){if(v<=0)return ZS[0][1];for(let i=1;i<ZS.length;i++)if(v<=ZS[i][0]){const a=ZS[i-1],b=ZS[i];return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0])}return ZS[ZS.length-1][1]}
 let resumeT=0,_lf=null;
 function pauseFollow(){if(!S.nav)return;clearTimeout(resumeT);if(S.follow){S.follow=false;$('#rc').hidden=false}}
 function resumeFollow(){
   clearTimeout(resumeT);if(!S.nav)return;
-  S.z=Math.max(16,map.getZoom()||S.z);
+  S.z=Math.max(17.5,map.getZoom()||S.z);
   S.cb=S.dh!=null?S.dh:(map.getHeading()||0);
   S.pt=60;
   S.follow=true;
@@ -1369,8 +1369,8 @@ function onFix(f){
   }
   /* kamera hedefi: hıza göre zoom, manevraya yaklaşınca yakınlaş */
   S.svs=S.svs==null?spd:S.svs+(spd-S.svs)*.3;
-  let tz=zoomForSpeed(S.svs);if(u&&u.dm<350)tz+=Math.min(1,(350-u.dm)/350)*(S.svs<90?1:.6);
-  S.tz=Math.min(20,tz);
+  let tz=zoomForSpeed(S.svs);if(u&&u.dm<350)tz+=Math.min(1.2,(350-u.dm)/350)*(S.svs<90?1:.6);
+  S.tz=Math.min(20.5,tz);
   /* sesli yönlendirme */
   if(u){
     const {mi,m,dm}=u,v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500,v*60),sdd=S.said[m.idx]|0,pm=r.mans[mi-1];
@@ -1412,7 +1412,7 @@ function startNav(sim){
   S.dd=0;S.snap=true;S.vm=0;S.ta=0;S.tf=performance.now();
   document.body.classList.add('nav');
   setTimeout(()=>{try{google.maps.event.trigger(map,'resize')}catch(e){}},60);
-  S.z=17.5;S.tz=17.5;S.pt=60;_lf=null;$('#rc').hidden=true;
+  S.z=19.0;S.tz=19.0;S.pt=60;_lf=null;$('#rc').hidden=true;
   if(G.iw)G.iw.close();
   $('#top').hidden=true;$('#man').hidden=false;$('#hud').hidden=false;
   renderNav();updateMan(0);setSH();say('Rota başlıyor.',2);startCam();
