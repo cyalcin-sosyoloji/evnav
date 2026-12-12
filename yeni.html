@@ -348,7 +348,7 @@ async function init(){
       {const nm=place.displayName||place.formattedAddress||'Hedef',p=ll(place.location);saveFav(nm,p.lng,p.lat);$('#res').innerHTML='';setDest(p,nm)}
     }catch(err){toast('Yer alınamadı: '+err.message)}
   });
-  locate(false);
+  locate(true);
   startNetwork();
 }
 
@@ -1328,15 +1328,20 @@ function camFrame(ts){
   const dt=Math.min(100,ts-(S.tp||ts));S.tp=ts;
   const ex=t=>1-Math.exp(-dt/t),la=(a,b,k)=>a+(((b-a+540)%360)-180)*k;
   let p,hd;
-  if(S.snap){
+  if(S.sim){
+    const spd=((60*S.mult)/3.6);
+    S.dd=Math.max(0,Math.min(r.dist-1,S.dd+spd*(dt/1000)));
+    S.d=S.dd;S.idx=idxAt(r,S.dd);
+    p=at(r,S.dd);hd=brg(p,at(r,Math.min(r.dist,S.dd+15)));S.dp=p;
+  }else if(S.snap){
     S.dd+=(S.ta+S.vm*Math.min(1.4,(performance.now()-S.tf)/1000)-S.dd)*ex(220);
     S.dd=Math.max(0,Math.min(r.dist-1,S.dd));
     p=at(r,S.dd);hd=brg(p,at(r,Math.min(r.dist,S.dd+15)));S.dp=p;
   }else{const f=S.free,d=S.dp||f,k=ex(300);p=S.dp=[d[0]+(f[0]-d[0])*k,d[1]+(f[1]-d[1])*k];hd=S.gh}
-  S.dh=S.dh==null?hd:la(S.dh,hd,ex(100));S.hd=S.dh;
+  S.dh=S.dh==null?hd:la(S.dh,hd,ex(150));S.hd=S.dh;
   S.mm.set({lat:p[1],lng:p[0]});
   if(S.follow){
-    S.cb=S.cb==null?S.dh:la(S.cb,S.dh,ex(150));
+    S.cb=S.cb==null?S.dh:la(S.cb,S.dh,ex(200));
     S.z+=(S.tz-S.z)*ex(400);S.pt+=((S.z>15.5?60:52)-S.pt)*ex(400);
     if(G.adv){
       try{map.moveCamera({center:{lat:p[1],lng:p[0]},zoom:S.z,heading:S.cb,tilt:S.pt})}catch(e){}
