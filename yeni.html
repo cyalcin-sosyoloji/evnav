@@ -200,6 +200,7 @@ function buildMap(adv){
   if(S.traffic)G.traffic.setMap(map);
   S.mm=null;S.dm=null;S.mk=[];S.poly=null;G.iw=null;G.dl=null;
   map.addListener('click',e=>{if(!S.nav)setDest(ll(e.latLng),'Seçilen nokta')});
+  map.addListener('idle',()=>{if(!S.route)renderNet()});
   dbg('4) harita oluşturuldu ('+(RAW?'gayriresmî karo':G.adv?'vektör':'raster')+')');
   try{renderNet();if(S.me)setMeLL(S.me.lat,S.me.lng)}catch(e){}
 }
@@ -398,8 +399,10 @@ async function refreshAstor(){
   const check=r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};
   const ok=j=>{const l=parseAstor(j);if(l.length<20)throw new Error('boş/uyumsuz yanıt');return l};
   const why=e=>e.name=='AbortError'?'zaman aşımı':e instanceof TypeError?'engellendi (CORS/ağ)':e.message;
+  const run=ts=>Promise.any(ts.map(([n,f])=>f().then(check).then(ok).then(l=>{AS.diag[n]='✓ '+l.length+' istasyon';return l}).catch(e=>{AS.diag[n]=why(e);throw e})));
   try{
-    const list=await Promise.any(tries.map(([n,f])=>f().then(check).then(ok).then(l=>{AS.diag[n]='✓ '+l.length+' istasyon';return l}).catch(e=>{AS.diag[n]=why(e);throw e})));
+    let list;
+    try{list=await run(tries.slice(0,1))}catch(e0){list=await run(tries.slice(1))}
     AS.live=true;AS.ts=Date.now();AS.err='';
     await saveAstor(list,AS.ts);AS.ever=true;AS.failAt=0;
     return list;
@@ -643,9 +646,22 @@ function renderNet(){
   if(!map||!G.Map)return;
   if(G.dl){G.dl.setMap(null);G.dl=null}
   if(S.route)return;
+  const b=map.getBounds(),z=map.getZoom();
+  if(!b||z==null)return;
+  const ne=b.getNorthEast(),sw=b.getSouthWest();
+  const n=ne.lat(),s=sw.lat(),e=ne.lng(),w=sw.lng(),pa=(n-s)*.15,po=(e-w)*.15;
+  const dx=360*56/(256*Math.pow(2,z)),dy=dx*Math.cos(((n+s)/2)*rad);   // ~56 px'lik hücre
+  const seen=new Set(),pts=[];
+  const all=[S.astor||[],S.trugo||[]];
+  for(const l of all){for(const c of l){
+    if(c.lat<s-pa||c.lat>n+pa||c.lon<w-po||c.lon>e+po)continue;
+    const k=Math.floor(c.lon/dx)+','+Math.floor(c.lat/dy);
+    if(seen.has(k))continue;seen.add(k);pts.push(c);
+    if(pts.length>=300)break;
+  }if(pts.length>=300)break}
   const dl=new google.maps.Data();
   dl.setStyle(f=>({clickable:true,icon:{path:google.maps.SymbolPath.CIRCLE,scale:6,fillColor:f.getProperty('net')==='astor'?'#ff7a00':'#1e88e5',fillOpacity:1,strokeColor:'#fff',strokeWeight:1.5}}));
-  [...(S.astor||[]),...(S.trugo||[])].forEach(c=>dl.add({geometry:new google.maps.Data.Point({lat:c.lat,lng:c.lon}),properties:{id:c.id,net:c.isAstor?'astor':'trugo'}}));
+  pts.forEach(c=>dl.add({geometry:new google.maps.Data.Point({lat:c.lat,lng:c.lon}),properties:{id:c.id,net:c.isAstor?'astor':'trugo'}}));
   dl.addListener('click',e=>{const c=S.stations.find(s=>s.id==e.feature.getProperty('id'));if(c)openPopup(c)});
   dl.setMap(map);G.dl=dl;
 }
@@ -662,7 +678,10 @@ function openPopup(c){
 function placeCh(r){
   if(G.dl){G.dl.setMap(null);G.dl=null}
   const k=Math.max(1,Math.floor(r.pts.length/1500));
-  r.ch=S.stations.map(s=>{
+  let a0=90,a1=-90,o0=180,o1=-180;
+  r.pts.forEach(p=>{if(p[1]<a0)a0=p[1];if(p[1]>a1)a1=p[1];if(p[0]<o0)o0=p[0];if(p[0]>o1)o1=p[0]});
+  const mg=.01;
+  r.ch=S.stations.filter(s=>s.lat>=a0-mg&&s.lat<=a1+mg&&s.lon>=o0-mg&&s.lon<=o1+mg).map(s=>{
     let minDist=1e12,bi=0;
     for(let i=0;i<r.pts.length;i+=k){const d=hav([s.lon,s.lat],r.pts[i]);if(d<minDist){minDist=d;bi=i}}
     const p1=r.pts[bi],p2=r.pts[Math.min(bi+1,r.pts.length-1)];
@@ -957,7 +976,7 @@ function startNav(sim){
   renderNav();updateMan(0);
   if(sim){
     onFix({lat:r.pts[0][1],lng:r.pts[0][0],spd:60*S.mult,head:brg(r.pts[0],r.pts[1]),sim:true,d:0});
-    S.timer=setInterval(simStep,200);
+    S.timer=setInterval(simStep,500);
   }else{
     S.watch=navigator.geolocation.watchPosition(p=>onFix({lat:p.coords.latitude,lng:p.coords.longitude,spd:(p.coords.speed||0)*3.6,head:p.coords.heading}),e=>toast('Konum hatası'),{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
   }
@@ -966,7 +985,7 @@ function startNav(sim){
 /* Simülasyon: rota boyunca 60 km/sa × çarpan (1×/4×/10×) */
 function simStep(){
   const r=S.route;if(!r)return;
-  S.d=Math.min(S.d+16.7*S.mult*.2,r.dist-1);
+  S.d=Math.min(S.d+16.7*S.mult*.5,r.dist-1);
   const q=at(r,S.d),i=idxAt(r,S.d);
   onFix({lat:q[1],lng:q[0],spd:60*S.mult,head:brg(r.pts[i],r.pts[Math.min(i+1,r.pts.length-1)]),sim:true,d:S.d});
 }
