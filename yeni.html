@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EV Navigasyon – Google</title>
+<style>
+  :root{--bg:#fff;--gl:rgba(255,255,255,.86);--tx:#1b1c20;--mu:#6b6d75;--pn:#eceae6;--ac:#ffd21f;--ok:#2fc46b;--bd:rgba(0,0,0,.08);--lw:min(340px,38vw);--sa:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+  @media (prefers-color-scheme:dark){:root{--bg:#1b1c20;--gl:rgba(27,28,32,.78);--tx:#f4f4f1;--mu:#9a9ca4;--pn:#2a2c33;--bd:rgba(255,255,255,.12)}}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+  #map{position:fixed;inset:0}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .card{background:var(--gl);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--bd);border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+  .btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;background:var(--pn)}
+  .btn.p{background:var(--ac);color:#111;flex:1}
+
+  /* arama */
+  #top{position:fixed;left:10px;right:70px;top:calc(10px + var(--sa));max-width:440px;z-index:5}
+  #top gmp-place-autocomplete{width:100%;border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.25);color-scheme:light dark}
+
+  /* manevra */
+  #man{position:fixed;left:10px;right:10px;top:calc(10px + var(--sa));max-width:520px;margin:auto;padding:10px 14px;z-index:6}
+  #md{font-size:28px;font-weight:800;line-height:1.1}
+  #mt{margin-top:2px;font-weight:600;font-size:15px}
+
+  /* hız */
+  #hud{position:fixed;left:10px;bottom:calc(14px + var(--sb));padding:8px 18px;text-align:center;z-index:5}
+  #hud b{display:block;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+  #hud small{color:var(--mu);font-size:11px}
+
+  /* yan butonlar */
+  #side{position:fixed;right:10px;bottom:calc(14px + var(--sb));display:flex;flex-direction:column;gap:10px;z-index:5}
+  #side button{width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:50%;background:var(--gl);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--bd);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  #side button.on{background:var(--ac);color:#111}
+  #side svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+
+  /* alt panel */
+  #sheet{position:fixed;left:10px;right:70px;bottom:calc(10px + var(--sb));max-width:520px;padding:12px 14px;z-index:5}
+  #sheet .t{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sheet .s{color:var(--mu);margin-top:2px}
+  #sheet .r{display:flex;gap:10px;margin-top:10px}
+
+  #toast{position:fixed;left:50%;top:calc(90px + var(--sa));transform:translateX(-50%);background:#000c;color:#fff;padding:9px 14px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90%;text-align:center;z-index:20}
+  #toast.on{opacity:1}
+  #keybox{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55);z-index:30}
+  #keybox .card{max-width:420px;width:100%;padding:16px;background:var(--bg)}
+  #keybox input{width:100%;margin:10px 0;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--pn);color:var(--tx);font:inherit}
+  .me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e855,0 2px 6px #0006}
+
+  /* yatay (araç ekranı) yerleşim */
+  body.land #top{left:10px;right:auto;width:min(380px,42vw)}
+  body.land #man{left:10px;right:auto;margin:0;width:var(--lw)}
+  body.land #md{font-size:32px}
+  body.land #sheet{left:10px;right:auto;width:var(--lw);bottom:calc(10px + var(--sb))}
+  body.land #hud{left:calc(var(--lw) + 24px)}
+  body.land #side{max-height:calc(100vh - 28px);flex-wrap:wrap-reverse;align-content:flex-start}
+  body.land #side button{width:54px;height:54px}
+</style></head>
+<body>
+<div id="map"></div>
+<div id="top"></div>
+<div id="man" class="card" hidden><div id="md"></div><div id="mt"></div></div>
+<div id="hud" class="card" hidden><b id="sv">0</b><small>km/sa</small></div>
+<div id="side">
+  <button data-act="loc" title="Konumum"><svg viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button data-act="traffic" id="b-traf" title="Canlı trafik"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="17" r="1.3"/></svg></button>
+  <button data-act="lay" id="b-lay" title="Dikey / yatay yerleşim"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="18" y1="10" x2="18" y2="14"/></svg></button>
+</div>
+<div id="sheet" class="card" hidden></div>
+<div id="keybox" hidden><div class="card">
+  <b>Google Maps API anahtarı</b>
+  <div style="color:var(--mu);font-size:13px;margin-top:4px">Anahtar yalnızca bu cihazda saklanır. Cloudflare'den otomatik almak için dosyadaki <code>CFG.KEY_URL</code> alanını doldurun.</div>
+  <input id="keyin" placeholder="AIza..." autocomplete="off" spellcheck="false">
+  <div style="display:flex"><button class="btn p" data-act="savekey">Kaydet</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+/* ================= Ayarlar ================= */
+const CFG={
+  KEY:'',      // doğrudan anahtar (önerilmez, aşağıdaki yöntemleri kullanın)
+  KEY_URL:'https://evnav-radar.cyalcin1965.workers.dev/gmapskey'   // Worker'a eklenecek uç nokta, {"key":"AIza..."} döndürmeli. Boşsa ?key= veya elle giriş
+};
+
+/* ================= Yardımcılar ================= */
+const $=s=>document.querySelector(s);
+const S={me:null,dest:null,destName:'',route:null,steps:[],si:0,nav:false,watch:null,traffic:false,poly:null,dm:null,mm:null};
+let map,G={};
+function toast(t,ms){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||3000)}
+const ll=p=>p?(typeof p.lat==='function'?{lat:p.lat(),lng:p.lng()}:{lat:p.lat,lng:p.lng}):null;
+function dist(a,b){const R=6371000,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r;
+  const h=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const fmtD=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1)+' km':Math.round(m/10)*10+' m';
+const fmtT=ms=>{const m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' sa '+(m%60)+' dk':m+' dk'};
+
+/* ================= Yerleşim (dikey / yatay) ================= */
+function layPref(){try{return localStorage.getItem('glay')||''}catch(e){return ''}}
+function applyLayout(){
+  const p=layPref(),land=p?p==='l':innerWidth>innerHeight;
+  document.body.classList.toggle('land',land);$('#b-lay').classList.toggle('on',land);return land;
+}
+function toggleLayout(){
+  const land=document.body.classList.contains('land');
+  try{localStorage.setItem('glay',land?'p':'l')}catch(e){}
+  applyLayout();toast(land?'Dikey yerleşim':'Yatay yerleşim');
+}
+addEventListener('resize',()=>{if(!layPref())applyLayout()});
+applyLayout();
+
+/* ================= Google Maps yükleme ================= */
+async function getKey(){
+  const u=new URLSearchParams(location.search).get('key');
+  if(u){try{localStorage.setItem('gkey',u)}catch(e){}history.replaceState(null,'',location.pathname)}
+  let k=CFG.KEY||'';
+  if(!k){try{k=localStorage.getItem('gkey')||''}catch(e){}}
+  if(!k&&CFG.KEY_URL){try{k=(await (await fetch(CFG.KEY_URL)).json()).key||''}catch(e){}}
+  return k;
+}
+function loadMaps(key){
+  return new Promise((res,rej)=>{
+    window.__gm=res;
+    const s=document.createElement('script');
+    s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&v=weekly&language=tr&region=TR&loading=async&callback=__gm';
+    s.onerror=()=>rej(new Error('Google Maps yüklenemedi'));
+    document.head.append(s);
+  });
+}
+window.gm_authFailure=()=>{toast('API anahtarı reddedildi (kısıtlama/etkin API kontrol edin)',6000);$('#keybox').hidden=false};
+
+async function init(){
+  const key=await getKey();
+  if(!key){$('#keybox').hidden=false;return}
+  try{await loadMaps(key)}catch(e){toast(e.message,5000);return}
+  const maps=await google.maps.importLibrary('maps');
+  const marker=await google.maps.importLibrary('marker');
+  const places=await google.maps.importLibrary('places');
+  G={...maps,...marker,...places};
+
+  map=new G.Map($('#map'),{
+    center:{lat:39,lng:35},zoom:6,
+    mapId:'DEMO_MAP_ID',                         // kendi Map ID'nizle değiştirin
+    colorScheme:google.maps.ColorScheme.FOLLOW_SYSTEM,
+    disableDefaultUI:true,gestureHandling:'greedy',clickableIcons:false
+  });
+  G.traffic=new G.TrafficLayer();
+
+  /* arama kutusu (Places API New) */
+  const ac=new G.PlaceAutocompleteElement({includedRegionCodes:['tr']});
+  ac.setAttribute('placeholder','Nereye gidiyoruz?');
+  $('#top').append(ac);
+  ac.addEventListener('gmp-select',async e=>{
+    try{
+      const place=(e.placePrediction||{}).toPlace?e.placePrediction.toPlace():e.place;
+      await place.fetchFields({fields:['location','displayName','formattedAddress']});
+      setDest(ll(place.location),place.displayName||place.formattedAddress||'Hedef');
+    }catch(err){toast('Yer alınamadı: '+err.message)}
+  });
+  map.addListener('click',e=>{if(!S.nav)setDest(ll(e.latLng),'Seçilen nokta')});
+  locate(false);
+}
+
+/* ================= Konum ================= */
+function setMe(pos){
+  S.me={lat:pos.coords.latitude,lng:pos.coords.longitude};
+  if(!S.mm){const d=document.createElement('div');d.className='me';S.mm=new G.AdvancedMarkerElement({map,position:S.me,content:d,zIndex:10})}
+  else S.mm.position=S.me;
+}
+function locate(center){
+  return new Promise(res=>{
+    if(!navigator.geolocation){toast('Konum desteklenmiyor');return res(null)}
+    navigator.geolocation.getCurrentPosition(p=>{setMe(p);if(center!==false){map.panTo(S.me);map.setZoom(15)}res(S.me)},
+      ()=>{toast('Konum alınamadı');res(null)},{enableHighAccuracy:true,timeout:10000});
+  });
+}
+
+/* ================= Hedef + Rota ================= */
+function setDest(pos,name){
+  S.dest=pos;S.destName=name;
+  if(S.dm)S.dm.map=null;
+  S.dm=new G.AdvancedMarkerElement({map,position:pos,title:name});
+  routeTo();
+}
+function clearRoute(){
+  if(S.poly){S.poly.setMap(null);S.poly=null}
+  if(S.dm){S.dm.map=null;S.dm=null}
+  S.dest=null;S.route=null;S.steps=[];$('#sheet').hidden=true;
+}
+async function routeTo(){
+  if(!S.me&&!await locate(false))return;
+  try{
+    const {Route}=await google.maps.importLibrary('routes');
+    const {routes}=await Route.computeRoutes({
+      origin:S.me,destination:S.dest,travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE',
+      languageCode:'tr',units:'METRIC',
+      fields:['path','distanceMeters','durationMillis','legs','viewport']
+    });
+    if(!routes||!routes.length){toast('Rota bulunamadı');return}
+    const r=routes[0];S.route=r;
+    S.steps=((r.legs&&r.legs[0]&&r.legs[0].steps)||[]).map(s=>({
+      text:s.instructions||'',len:s.distanceMeters||0,end:ll(s.endLocation)
+    }));
+    if(S.poly)S.poly.setMap(null);
+    S.poly=new G.Polyline({map,path:r.path.map(p=>({lat:p.lat,lng:p.lng})),strokeColor:'#1a73e8',strokeWeight:8,strokeOpacity:.95});
+    map.fitBounds(r.viewport,{top:90,bottom:150,left:40,right:80});
+    showSheet();
+  }catch(e){toast('Rota hatası: '+(e.message||e),5000)}
+}
+function showSheet(){
+  const r=S.route,sh=$('#sheet');
+  sh.hidden=false;
+  sh.innerHTML='<div class="t"></div><div class="s"></div><div class="r"></div>';
+  sh.querySelector('.t').textContent=S.destName;
+  sh.querySelector('.s').textContent=fmtD(r.distanceMeters)+' · '+fmtT(r.durationMillis);
+  sh.querySelector('.r').innerHTML=S.nav
+    ?'<button class="btn p" data-act="stop">Bitir</button>'
+    :'<button class="btn p" data-act="start">Başlat</button><button class="btn" data-act="cancel">İptal</button>';
+}
+
+/* ================= Navigasyon ================= */
+function startNav(){
+  if(!S.route||!navigator.geolocation)return;
+  S.nav=true;S.si=0;showSheet();
+  $('#top').hidden=true;$('#man').hidden=false;$('#hud').hidden=false;
+  S.watch=navigator.geolocation.watchPosition(onPos,e=>toast('Konum hatası'),{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
+  updateMan();
+}
+function stopNav(){
+  S.nav=false;
+  if(S.watch!=null){navigator.geolocation.clearWatch(S.watch);S.watch=null}
+  $('#top').hidden=false;$('#man').hidden=true;$('#hud').hidden=true;
+  try{map.moveCamera({tilt:0,heading:0})}catch(e){}
+  showSheet();
+}
+function onPos(p){
+  setMe(p);
+  const c=p.coords,cam={center:S.me,zoom:17,tilt:45};
+  if(c.heading!=null&&!isNaN(c.heading)&&(c.speed||0)>1)cam.heading=c.heading;
+  try{map.moveCamera(cam)}catch(e){}
+  $('#sv').textContent=Math.round((c.speed||0)*3.6);
+  /* adım ilerletme */
+  while(S.si<S.steps.length-1&&dist(S.me,S.steps[S.si].end)<25)S.si++;
+  updateMan();
+  if(dist(S.me,S.dest)<40){toast('Hedefe ulaştınız 🎉',5000);stopNav();clearRoute()}
+}
+function updateMan(){
+  const st=S.steps[S.si],nx=S.steps[S.si+1];
+  if(!st){$('#md').textContent='';$('#mt').textContent='';return}
+  $('#md').textContent=fmtD(dist(S.me||st.end,st.end));
+  $('#mt').textContent=nx?nx.text:'Hedefe varış';
+}
+
+/* ================= Düğmeler ================= */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act;
+  if(a==='loc')locate(true);
+  else if(a==='traffic'){S.traffic=!S.traffic;G.traffic.setMap(S.traffic?map:null);b.classList.toggle('on',S.traffic);toast(S.traffic?'Canlı trafik açık':'Canlı trafik kapalı')}
+  else if(a==='lay')toggleLayout();
+  else if(a==='start')startNav();
+  else if(a==='stop'){stopNav();clearRoute()}
+  else if(a==='cancel')clearRoute();
+  else if(a==='savekey'){const v=$('#keyin').value.trim();if(v){try{localStorage.setItem('gkey',v)}catch(e){}location.reload()}}
+});
+
+init();
+</script>
+</body></html>
