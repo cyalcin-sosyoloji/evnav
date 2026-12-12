@@ -195,7 +195,7 @@ const getWorker=()=>WORKER;
 /* ================= Yardımcılar ================= */
 const $=s=>document.querySelector(s);
 function dbg(t){console.log('[gogle] '+t)}
-const S={me:null,dest:null,destName:'',route:null,steps:[],si:0,nav:false,watch:null,traffic:false,poly:null,polyBorder:null,dm:null,mm:null,
+const S={me:null,dest:null,destName:'',route:null,steps:[],si:0,nav:false,watch:null,traffic:false,poly:null,polyBorder:null,trafficPolys:[],dm:null,mm:null,
   astor:[],trugo:[],stations:[],mk:[],sim:false,mult:1,idx:0,d:0,da:0,pos:null,off:0,rrId:0,rrAt:0,
   activeVia:null,viaName:null,viaReached:false,voice:true,allCh:false,allT:0,timer:null,lock:null};
 let map,G={};
@@ -383,15 +383,29 @@ function redrawRoute(){
   const r=S.route;if(!r)return;
   if(S.polyBorder){S.polyBorder.setMap(null);S.polyBorder=null}
   if(S.poly){S.poly.setMap(null);S.poly=null}
-  const path=r.pts.map(p=>({lat:p[1],lng:p[0]}));
-  if(S.traffic){
-    /* Canlı trafik açıkken: kenarlık + yarı saydam iç çizgi (altındaki trafik renkleri net görünür) */
-    S.polyBorder=new G.Polyline({map,path,strokeColor:'#0a3891',strokeWeight:10,strokeOpacity:.65,zIndex:3});
-    S.poly=new G.Polyline({map,path,strokeColor:'#3b82f6',strokeWeight:5,strokeOpacity:.35,zIndex:4});
+  if(S.trafficPolys){S.trafficPolys.forEach(p=>p.setMap(null));S.trafficPolys=[]}
+  S.trafficPolys=[];
+
+  const allPath=r.pts.map(p=>({lat:p[1],lng:p[0]}));
+
+  if(S.traffic&&r.segments&&r.segments.length){
+    /* CANLI TRAFİK MODU: Kontur + Renkli Trafik Segmentleri (Yeşil = Açık, Turuncu = Yoğun, Kırmızı = Ağır) */
+    S.polyBorder=new G.Polyline({map,path:allPath,strokeColor:'#0f172a',strokeWeight:11,strokeOpacity:.75,zIndex:3});
+    r.segments.forEach(seg=>{
+      const segPath=r.pts.slice(seg.start,seg.end+1).map(p=>({lat:p[1],lng:p[0]}));
+      if(segPath.length>=2){
+        const poly=new G.Polyline({map,path:segPath,strokeColor:seg.color,strokeWeight:6,strokeOpacity:.95,zIndex:4});
+        S.trafficPolys.push(poly);
+      }
+    });
+  }else if(S.traffic){
+    /* Trafik katmanı açık ama segment yoksa: Şeffaf mavi + Kontur */
+    S.polyBorder=new G.Polyline({map,path:allPath,strokeColor:'#0a3891',strokeWeight:10,strokeOpacity:.7,zIndex:3});
+    S.poly=new G.Polyline({map,path:allPath,strokeColor:'#3b82f6',strokeWeight:5,strokeOpacity:.4,zIndex:4});
   }else{
-    /* Trafik kapalıyken: belirgin mavi rota çizgisi */
-    S.polyBorder=new G.Polyline({map,path,strokeColor:'#0d47a1',strokeWeight:9,strokeOpacity:.85,zIndex:3});
-    S.poly=new G.Polyline({map,path,strokeColor:'#1a73e8',strokeWeight:6,strokeOpacity:.95,zIndex:4});
+    /* Trafik kapalıyken: Standart canlı mavi rota */
+    S.polyBorder=new G.Polyline({map,path:allPath,strokeColor:'#0d47a1',strokeWeight:9,strokeOpacity:.85,zIndex:3});
+    S.poly=new G.Polyline({map,path:allPath,strokeColor:'#1a73e8',strokeWeight:6,strokeOpacity:.95,zIndex:4});
   }
   placeCh(r);
 }
@@ -959,6 +973,8 @@ function setDest(pos,name){
 function clearRoute(){
   if(S.polyBorder){S.polyBorder.setMap(null);S.polyBorder=null}
   if(S.poly){S.poly.setMap(null);S.poly=null}
+  if(S.trafficPolys){S.trafficPolys.forEach(p=>p.setMap(null));S.trafficPolys=[]}
+  S.trafficPolys=[];
   if(S.dm){S.dm.rm();S.dm=null}
   S.mk.forEach(m=>m.rm());S.mk=[];
   S.dest=null;S.route=null;S.steps=[];S.activeVia=null;S.viaName=null;S.viaReached=false;
@@ -980,15 +996,27 @@ function dec6(str){
 }
 /* Valhalla yanıtından rota nesnesi: pts [lon,lat], cum (m), adımlar, ara durak bilgisi */
 function buildRoute(t){
-  let pts=[],steps=[],mans=[],viaIndex=0;
+  let pts=[],steps=[],mans=[],viaIndex=0,segments=[];
   t.legs.forEach((leg,li)=>{
     const lp=dec6(leg.shape).map(p=>[p.lng,p.lat]);
     const off=li?pts.length-1:0;
     const ms=leg.maneuvers||[];
     ms.forEach((m,i)=>{
-      const ei=Math.min((m.end_shape_index!=null)?m.end_shape_index:(ms[i+1]?ms[i+1].begin_shape_index:lp.length-1),lp.length-1);
+      const beginIdx=off+(m.begin_shape_index||0);
+      const ei=(m.end_shape_index!=null)?m.end_shape_index:(ms[i+1]?ms[i+1].begin_shape_index:lp.length-1);
+      const endIdx=off+Math.min(ei,lp.length-1);
       steps.push({text:m.instruction||'',endIdx:off+ei});
-      if(!(li>0&&m.type<=3))mans.push({...m,idx:off+(m.begin_shape_index||0)});
+      if(!(li>0&&m.type<=3))mans.push({...m,idx:beginIdx});
+
+      /* Segment hızına göre canlı trafik rengi */
+      const lenM=(m.length||0)*1000,sec=m.time||1,speedKmh=(lenM/sec)*3.6;
+      let col='#2fc46b'; // Yeşil (Açık Trafik: 42+ km/h)
+      if(speedKmh<20)col='#ef4444'; // Kırmızı (Ağır Trafik / Dur-kalk: <20 km/h)
+      else if(speedKmh<42)col='#f59e0b'; // Sarı/Turuncu (Yoğun Trafik: 20-42 km/h)
+
+      if(endIdx>beginIdx){
+        segments.push({start:beginIdx,end:endIdx,speed:Math.round(speedKmh),color:col});
+      }
     });
     if(li===0&&t.legs.length>1&&steps.length){steps[steps.length-1].text='Şarj durağına varış';if(mans.length){mans[mans.length-1].instruction='Şarj durağına varış';mans[mans.length-1].via=1}}
     pts=pts.concat(li?lp.slice(1):lp);
@@ -996,7 +1024,7 @@ function buildRoute(t){
   });
   const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
   steps.forEach(s=>s.endCum=cum[Math.min(s.endIdx,cum.length-1)]);
-  return {pts,cum,dist:cum[cum.length-1]||(t.summary.length||0)*1000,time:t.summary.time||0,steps,mans,viaIndex,viaDist:viaIndex?cum[viaIndex]:0,ch:[]};
+  return {pts,cum,dist:cum[cum.length-1]||(t.summary.length||0)*1000,time:t.summary.time||0,steps,mans,segments,viaIndex,viaDist:viaIndex?cum[viaIndex]:0,ch:[]};
 }
 async function routeTo(via){
   if(!S.me&&!await locate(false))return;
