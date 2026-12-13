@@ -293,6 +293,17 @@
       body.nav:not(.land).sx #sheet .card>div:first-child>div:last-child{flex:1 1 100%!important;gap:10px!important}
       body.nav:not(.land).sx #sheet .card>div:first-child .btn{flex:1 1 0;height:44px;font-size:14px!important}
     </style>
+    <style>
+      /* dikeyde açık kart yukarı kadar çıkmaz: hız göstergesinin üstünde en az ~1,5 cm (57px) pay kalır */
+      body.nav:not(.land).sx #sheet .card{display:flex;flex-direction:column;overflow:hidden;max-height:min(48vh,calc(100vh - var(--mh,100px) - 180px));max-height:min(48dvh,calc(100dvh - var(--mh,100px) - 180px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}
+      body.nav:not(.land).sx #sheet .card>div{flex:none}
+      body.nav:not(.land).sx #sheet #chs{flex:0 1 auto;min-height:0;flex-direction:column;overflow:hidden}
+      body.nav:not(.land).sx #sheet #chs .stw{flex:0 1 auto;min-height:0}
+      body.nav:not(.land).sx #sheet #chs .stl{flex:0 1 auto;min-height:0;max-height:none}
+    </style>
+    <style>
+      body.nav #sheet .card>div:first-child>div:first-child{touch-action:none;user-select:none;-webkit-user-select:none;padding:6px 0}
+    </style>
 </head>
 <body>
 <div id="map"></div>
@@ -592,6 +603,16 @@
     b.innerHTML='<svg viewBox="0 0 24 24"><polygon points="12 2.5 15 8.8 21.8 9.7 16.8 14.4 18.1 21.2 12 17.8 5.9 21.2 7.2 14.4 2.2 9.7 9 8.8"/></svg>';
     $('#top').appendChild(b);
     b.addEventListener('click',()=>{q.blur();if($('#res [data-act=quick]'))$('#res').innerHTML='';else showFavsAndRecent()});
+  })();
+
+  /* alt kart: üst satırı yukarı çek = aç, aşağı çek = daralt (dokunma da çalışır) */
+  (function(){
+    const sh=$('#sheet');let y=null,swiped=0;
+    sh.addEventListener('pointerdown',e=>{y=document.body.classList.contains('nav')&&e.target.closest('[data-act="sheet-tg"]')?e.clientY:null;swiped=0});
+    addEventListener('pointerup',e=>{if(y===null)return;const d=e.clientY-y;y=null;
+      if(Math.abs(d)<25)return;swiped=Date.now();document.body.classList.toggle('sx',d<0)});
+    addEventListener('pointercancel',()=>{y=null});
+    addEventListener('click',e=>{if(Date.now()-swiped<400&&e.target.closest('#sheet')){e.stopPropagation();e.preventDefault()}},true);
   })();
 
   /* sesli arama */
