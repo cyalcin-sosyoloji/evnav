@@ -4877,7 +4877,19 @@
     else TRV=vs.sort((a,b)=>q(b)-q(a))[0]}
   if('speechSynthesis'in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
   const VQ={q:null};
-  function speak1(t){const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=1.03;u.pitch=window.__vp||1;if(TRV)u.voice=TRV;u.onend=u.onerror=()=>{const q=VQ.q;VQ.q=null;if(q&&S.nav&&Date.now()-q.ts<4000)speak1(q.t)};speechSynthesis.speak(u)}
+  const TTS={err:'',started:0,fired:0,unlocked:false};
+  function speak1(t){const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=1.03;u.pitch=window.__vp||1;u.volume=1;
+    if(TRV&&/^tr/i.test(TRV.lang||''))u.voice=TRV;
+    window.__u=u; /* Chrome/Edge: utterance çöp toplanırsa ses/onend kesilir */
+    TTS.fired++;u.onstart=()=>{TTS.started++;TTS.err=''};
+    const fin=e=>{if(e&&e.type==='error'&&e.error&&!/interrupted|canceled/.test(e.error)){TTS.err=e.error;toast('Ses hatası: '+e.error,4500)}
+      const q=VQ.q;VQ.q=null;if(q&&S.nav&&Date.now()-q.ts<4000)speak1(q.t)};
+    u.onend=fin;u.onerror=fin;
+    try{speechSynthesis.resume()}catch(e){}
+    speechSynthesis.speak(u)}
+  /* Tarayıcı ses kilidi: ilk dokunuşta sessiz bir konuşma ile aç */
+  addEventListener('pointerdown',function f(){removeEventListener('pointerdown',f,true);TTS.unlocked=true;
+    try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='tr-TR';speechSynthesis.speak(u)}catch(e){}},true);
   function say(t,pri){if(!S.voice||!('speechSynthesis'in window)||!t)return;
     if(pri==1&&speechSynthesis.speaking){VQ.q={t,ts:Date.now()};return} // ön uyarı, süren cümleyi kesmez
     VQ.q=null;speechSynthesis.cancel();setTimeout(()=>speak1(t),60)}
@@ -5122,7 +5134,10 @@
     else if(a=='rc'){resumeFollow()}
     else if(a=='vg'){try{localStorage.setItem('evnav_vg',b.dataset.g)}catch(e){}pickVoice();vselMark();$('#vsel').hidden=true;
       if('speechSynthesis'in window){speechSynthesis.cancel();setTimeout(()=>speak1(b.dataset.g=='m'?'Erkek ses seçildi':'Kadın ses seçildi'),80)}toast(b.dataset.g=='m'?'Erkek ses':'Kadın ses')}
-    else if(a=='voice'){if(S._vlp){S._vlp=false;return}S.voice=!S.voice;b.innerHTML=S.voice?IC.volOn:IC.volOff;if(!S.voice)speechSynthesis.cancel();else{try{if(window.AndroidBridge&&AndroidBridge.ttsInfo)toast('Ses: '+AndroidBridge.ttsInfo())}catch(e){}say('Sesli yönlendirme açık',2)}}
+    else if(a=='voice'){if(S._vlp){S._vlp=false;return}S.voice=!S.voice;b.innerHTML=S.voice?IC.volOn:IC.volOff;if(!S.voice)speechSynthesis.cancel();else{try{if(window.AndroidBridge&&AndroidBridge.ttsInfo)toast('Ses: '+AndroidBridge.ttsInfo());else{const vs=('speechSynthesis'in window)?speechSynthesis.getVoices():[];const tr=vs.filter(v=>/^tr/i.test(v.lang));
+      toast('Ses testi: motor '+(('speechSynthesis'in window)?'var':'YOK')+' · ses '+vs.length+' · Türkçe '+tr.length+(TRV?' · '+TRV.name:'')+(TTS.err?' · hata '+TTS.err:''),6000)}}catch(e){}
+      overBeep();setTimeout(()=>say('Sesli yönlendirme açık',2),500);
+      setTimeout(()=>{if(!TTS.started)toast('Konuşma başlamadı: Türkçe ses verisi veya tarayıcı sorunu',6000)},3500)}}
     else if(a=='traffic')toggleTraffic();
     else if(a=='lay')toggleLayout();
     else if(a=='theme')setTheme(!isNight);
