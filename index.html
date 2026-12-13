@@ -176,9 +176,9 @@
     #sheet .big,#sheet .tg{display:none}
     @media (orientation:landscape){
       body.nav{font-family:system-ui,Roboto,'Segoe UI',sans-serif}
-      body.nav #man{left:10px;right:auto;margin:0;width:auto;max-width:none;flex-direction:column;gap:0;padding:6px 14px 4px;text-align:center}
-      body.nav #mi{width:36px;height:36px}
-      body.nav #md{font-size:33px;font-weight:800;letter-spacing:-.02em}
+      body.nav #man{min-width:113px;left:10px;right:auto;margin:0;width:auto;max-width:none;flex-direction:column;gap:0;padding:6px 14px 4px;text-align:center}
+      body.nav #mi{width:50px;height:50px}
+      body.nav #md{font-size:20px;font-weight:800;letter-spacing:-.02em}
       body.nav #mt,body.nav #mn{display:none}
       body.nav #hud{top:calc(var(--mh,110px) + 18px + env(safe-area-inset-top,0px));bottom:auto;left:10px;gap:12px;padding:8px 14px}
       body.nav #hud #sv{font-size:36px}body.nav #hud .hs small{font-size:10px}
@@ -202,8 +202,8 @@
       body.nav:not(.sx) #sheet .card{padding:6px 14px}
       body.nav:not(.sx) #sheet .card::before{display:none}
       body.nav:not(.sx) #sheet .card>div:first-child>div:last-child,body.nav:not(.sx) #sheet #via-box,body.nav:not(.sx) #sheet .chips{display:none!important}
-      body.nav:not(.sx) #sheet #eta{font-size:15px!important}
-      body.nav:not(.sx) #sheet #rem{font-size:10px!important}
+      body.nav:not(.sx) #sheet #eta{font-size:18px!important}
+      body.nav:not(.sx) #sheet #rem{font-size:12px!important}
       body.nav #sheet .card>div:first-child>div:first-child{cursor:pointer}
       /* açık: sadece yukarı doğru, ekranı kaplar; genişlik aynı */
       body.sx #sheet{top:calc(8px + env(safe-area-inset-top,0px))}
@@ -226,7 +226,7 @@
   <div id="mi"></div>
   <div><div id="md"></div><div id="mt"></div><div id="mn"></div></div>
 </div>
-<div id="hud" hidden><div class="hs"><span id="sv">0</span><small>km/sa</small></div><div class="hd"></div><div id="sl" class="unk" data-src=""><span>–</span></div></div>
+<div id="hud" hidden data-act="nextch" title="Dokun: sıradaki şarj bilgisi"><div class="hs"><span id="sv">0</span><small>km/sa</small></div><div class="hd"></div><div id="sl" class="unk" data-src=""><span>–</span></div></div>
 <div id="rad" hidden></div>
 <div id="side">
   <button data-act="loc" title="Konumum"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -4798,7 +4798,7 @@
      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:nowrap;">
        <div data-act="sheet-tg" style="min-width:0;flex:1;"><b id="eta" style="font-size:16px"></b> <span id="rem" class="mu" style="font-size:11px"></span><div id="ast-age" class="mu" style="font-size:10px"></div></div>
        <div style="display:flex;gap:3px;flex:none;align-items:center;">
-         <button class="btn big" data-act="nextch">🔊 Sıradaki şarj</button><button class="btn tg" data-act="sheet-tg" title="Aç/kapat">▾</button><button class="btn" data-act="all-ch" title="Rota üzerindeki tüm şarjlar" style="padding:6px 8px;font-size:11px;min-width:0;">⚡ Tümü</button>
+         <button class="btn tg" data-act="sheet-tg" title="Aç/kapat">▾</button><button class="btn" data-act="all-ch" title="Rota üzerindeki tüm şarjlar" style="padding:6px 8px;font-size:11px;min-width:0;">⚡ Tümü</button>
          ${S.sim?`<button class="btn" data-act="mult" style="padding:6px 8px;font-size:11px;min-width:0;">${S.mult}×</button>`:''}<button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:6px 8px;font-size:11px;min-width:0;">⟳</button><button class="btn" data-act="end" style="padding:6px 8px;font-size:11px;min-width:0;">Bitir</button>
        </div>
      </div>
