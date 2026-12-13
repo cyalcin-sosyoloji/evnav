@@ -4890,9 +4890,17 @@
     u.onend=fin;u.onerror=fin;
     try{speechSynthesis.resume()}catch(e){}
     speechSynthesis.speak(u)}
+  /* Tam ekran: dokunuş BİTİNCE (click) istenmeli; başarılı olana kadar her tıklamada dener */
+  (function(){let fails=0;
+    function goFS(){if(document.fullscreenElement||document.webkitFullscreenElement)return;
+      const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;
+      if(!rf){if(!fails++)toast('Bu tarayıcı tam ekranı desteklemiyor',4000);return}
+      try{const r=rf.call(d,{navigationUI:'hide'});r&&r.catch&&r.catch(e=>{if(fails++<2)toast('Tam ekran reddedildi: '+(e&&e.name||e),4000)})}catch(e){if(fails++<2)toast('Tam ekran hatası: '+e.message,4000)}}
+    addEventListener('click',goFS,true);addEventListener('touchend',goFS,true);
+    document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement){removeEventListener('click',goFS,true);removeEventListener('touchend',goFS,true)}});
+  })();
   /* Tarayıcı ses kilidi: ilk dokunuşta sessiz bir konuşma ile aç */
   addEventListener('pointerdown',function f(){removeEventListener('pointerdown',f,true);TTS.unlocked=true;
-    try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'}).catch(()=>{})}catch(e){}
     try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='tr-TR';speechSynthesis.speak(u)}catch(e){}},true);
   function say(t,pri){if(!S.voice||!('speechSynthesis'in window)||!t)return;
     if(pri==1&&speechSynthesis.speaking){VQ.q={t,ts:Date.now()};return} // ön uyarı, süren cümleyi kesmez
