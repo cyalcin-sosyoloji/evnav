@@ -215,8 +215,85 @@
       body.nav.land #side,body.nav.land #vsel{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
       body.nav.land #rad{left:calc(min(46vw,480px) + 22px);bottom:calc(20px + env(safe-area-inset-bottom,0px))}
       body.nav.land #jv{left:auto;right:10px}
+      /* sağ butonlar: 2 sütunlu grup, üstteki yön okunu kapatmaz */
+      body.nav.land #side{display:grid;grid-template-columns:repeat(2,48px);gap:8px;max-height:none}
+      body.nav.land #side button{width:48px;height:48px}
+      body.nav.land #vsel{right:calc(124px + env(safe-area-inset-right,0px))}
+      body.nav.land #jv{right:calc(124px + env(safe-area-inset-right,0px))}
     }
-</style></head>
+</style>    <style>
+      /* saat ve km büyük, kalan süre yarısı */
+      body.nav.land.land #sheet #eta,body.nav.land.land #sheet #rem{font-size:24px!important;font-weight:800}
+      body.nav.land #sheet #rem small{font-size:.5em}
+      /* açık kart: dar, butonlar eşit tek sıra, şarj listesi dikey */
+      body.nav.land.sx #sheet{width:272px}
+      body.nav.land.sx #sheet .card{padding:8px 10px}
+      body.nav.land.sx #sheet .card>div:first-child>div:last-child{flex-wrap:nowrap;gap:4px}
+      body.nav.land.sx #sheet .card>div:first-child .btn{flex:1 1 0;min-width:0;margin:0;padding:10px 2px!important;font-size:12px!important;white-space:nowrap;order:0}
+      body.nav.land.sx #sheet .chg{width:100%}
+    </style>
+    <style>
+      #q{display:block;margin-left:60px;width:calc(100% - 60px)}
+      #fstar{position:absolute;left:0;top:0;width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:18px;border:1px solid var(--gb);background:var(--gl);box-shadow:var(--shd2)}
+      #fstar svg{width:30px;height:30px;fill:#ffd21f;stroke:#e0a800;stroke-width:1.2;stroke-linejoin:round;pointer-events:none}
+    </style>
+    <style>
+      .stw{flex:1 0 100%;width:100%;min-width:0;display:flex;flex-direction:column;gap:6px}
+      .sth{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+      .sth button{width:32px;height:32px;border:0;border-radius:50%;background:var(--pn)}
+      .stl{max-height:40vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+      .st{flex:none;display:flex;align-items:center;gap:4px;padding:4px 6px 4px 4px;border-radius:14px;background:var(--pn)}
+      .st-go{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:4px;border:0;background:none;text-align:left}
+      .st-d{flex:none;width:48px;text-align:center;border-right:3px solid var(--nc);padding-right:6px;line-height:1.1}
+      .st-d b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+      .st small{display:block;font-size:11px;color:var(--mu)}
+      .st-i{min-width:0;flex:1;font-size:12px}
+      .st-i>b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .st-i em{font-style:normal;font-weight:700;margin-right:6px;white-space:nowrap}
+      .st-i em.ok{color:var(--ok)}
+      .st-i em.no{color:var(--err)}
+      .st-add{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:var(--nc);color:#111;font-size:24px;font-weight:700}
+      body.nav.land.sx #sheet .stw{flex:1 1 0;min-height:0}
+      body.nav.land.sx #sheet .stl{flex:1;max-height:none;min-height:0}
+    </style>
+    <style>
+      /* varış · süre · km tek satır, butonlar alt satırda */
+      body.nav.land.sx #sheet{width:290px}
+      body.nav.land #sheet .card>div:first-child>div:first-child{flex:1 1 100%!important;display:flex;align-items:baseline;justify-content:space-between;gap:8px;white-space:nowrap}
+      body.nav.land.land #sheet #eta,body.nav.land.land #sheet #rem{font-size:22px!important;white-space:nowrap}
+      body.nav.land.sx #sheet .card>div:first-child>div:last-child{flex:1 1 100%;gap:6px}
+      body.nav.land.sx #sheet .card>div:first-child .btn{padding:12px 2px!important;font-size:13px!important}
+    </style>
+    <style>
+      /* aç/kapa oku yok (üst satıra dokunmak yeterli), Tümü geniş, bitir = kırmızı X */
+      body.nav.land #sheet .tg{display:none!important}
+      body.nav.land.sx #sheet .card>div:first-child [data-act=all-ch]{flex:3 1 0}
+      #sheet #endx{background:#e53935;color:#fff;font-weight:800}
+      body.nav.land.sx #sheet .card>div:first-child #endx{font-size:18px!important;padding-top:8px!important;padding-bottom:8px!important}
+    </style>
+    <style>
+      /* buton satırı kartın tüm enine yayılır (satır içi flex:none'u ezer) */
+      body.nav.land.sx #sheet .card>div:first-child>div:last-child{flex:1 1 100%!important;width:100%;gap:10px!important}
+      body.nav.land.sx #sheet .card>div:first-child [data-act=all-ch]{flex:2 1 0}
+      body.nav.land.sx #sheet .card>div:first-child .btn{height:44px}
+    </style>
+    <style>
+      /* butonlarla şarj listesi arasında boşluk */
+      body.nav #sheet #chs{margin-top:10px}
+    </style>
+    <style>
+      /* dikey navigasyon: kapalıyken tek satır, dokununca açılır */
+      body.nav:not(.land) #sheet .card>div:first-child{flex-wrap:wrap!important;gap:10px!important}
+      body.nav:not(.land) #sheet .card>div:first-child>div:first-child{flex:1 1 100%!important;display:flex;align-items:baseline;justify-content:space-between;gap:8px;white-space:nowrap;cursor:pointer}
+      body.nav:not(.land) #sheet #eta,body.nav:not(.land) #sheet #rem{font-size:22px!important;font-weight:800;white-space:nowrap}
+      body.nav:not(.land) #sheet #rem{color:var(--tx)}
+      body.nav:not(.land) #sheet #rem small{font-size:.5em}
+      body.nav:not(.land) #sheet #ast-age{display:none}
+      body.nav:not(.land):not(.sx) #sheet .card>div:first-child>div:last-child,body.nav:not(.land):not(.sx) #sheet #via-box,body.nav:not(.land):not(.sx) #sheet .chips{display:none!important}
+      body.nav:not(.land).sx #sheet .card>div:first-child>div:last-child{flex:1 1 100%!important;gap:10px!important}
+      body.nav:not(.land).sx #sheet .card>div:first-child .btn{flex:1 1 0;height:44px;font-size:14px!important}
+    </style>
+</head>
 <body>
 <div id="map"></div>
 <div id="top">
@@ -503,6 +580,19 @@
   $('#q').addEventListener('input',e=>{clearTimeout(st);const q=e.target.value.trim();if(q.length<3){showFavsAndRecent();return}
     st=setTimeout(()=>runSearch(q),800)});
   $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(st);const q=e.target.value.trim();if(q.length>=2)runSearch(q)}});
+
+  /* klavye ilk dokunuşta açılmaz; ikinci dokunuşta açılır + sol yıldız: favoriler */
+  (function(){
+    const q=$('#q');let was=false;
+    q.setAttribute('inputmode','none');
+    q.addEventListener('pointerdown',()=>{was=document.activeElement===q});
+    q.addEventListener('click',()=>{if(was&&q.getAttribute('inputmode')==='none'){q.blur();q.removeAttribute('inputmode');q.focus()}});
+    q.addEventListener('blur',()=>q.setAttribute('inputmode','none'));
+    const b=document.createElement('button');b.id='fstar';b.type='button';b.setAttribute('aria-label','Favoriler');
+    b.innerHTML='<svg viewBox="0 0 24 24"><polygon points="12 2.5 15 8.8 21.8 9.7 16.8 14.4 18.1 21.2 12 17.8 5.9 21.2 7.2 14.4 2.2 9.7 9 8.8"/></svg>';
+    $('#top').appendChild(b);
+    b.addEventListener('click',()=>{q.blur();if($('#res [data-act=quick]'))$('#res').innerHTML='';else showFavsAndRecent()});
+  })();
 
   /* sesli arama */
   (function(){
@@ -4799,8 +4889,8 @@
      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:nowrap;">
        <div data-act="sheet-tg" style="min-width:0;flex:1;"><b id="eta" style="font-size:16px"></b> <span id="rem" class="mu" style="font-size:11px"></span><div id="ast-age" class="mu" style="font-size:10px"></div></div>
        <div style="display:flex;gap:3px;flex:none;align-items:center;">
-         <button class="btn tg" data-act="sheet-tg" title="Aç/kapat">▾</button><button class="btn" data-act="all-ch" title="Rota üzerindeki tüm şarjlar" style="padding:6px 8px;font-size:11px;min-width:0;">⚡ Tümü</button>
-         ${S.sim?`<button class="btn" data-act="mult" style="padding:6px 8px;font-size:11px;min-width:0;">${S.mult}×</button>`:''}<button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:6px 8px;font-size:11px;min-width:0;">⟳</button><button class="btn" data-act="end" style="padding:6px 8px;font-size:11px;min-width:0;">Bitir</button>
+         <button class="btn tg" data-act="sheet-tg" title="Aç/kapat">▾</button>
+         ${S.sim?`<button class="btn" data-act="mult" style="padding:6px 8px;font-size:11px;min-width:0;">${S.mult}×</button>`:''}<button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:6px 8px;font-size:11px;min-width:0;">⟳</button><button class="btn" data-act="end" id="endx" title="Bitir" aria-label="Bitir" style="padding:6px 8px;font-size:11px;min-width:0;">✕</button>
        </div>
      </div>
      <div id="via-box" style="margin-top:8px;padding:8px 10px;background:var(--pn);border-radius:10px;font-size:12px;border-left:4px solid var(--ast);${hasVia?'':'display:none;'}">
@@ -4809,54 +4899,6 @@
      </div>
      <div class="chips" id="chs"></div></div>`;
     chList();
-  }
-  let allChTimeout=null;
-  let allChActive=false;
-
-  function resetAllChTimeout(){
-    if(allChTimeout)clearTimeout(allChTimeout);
-    allChTimeout=setTimeout(()=>{
-      if(allChActive&&S.nav){
-        allChActive=false;
-        chList();
-      }
-    },5000);
-  }
-
-  const userActivityHandler=()=>{
-    if(allChActive){
-      resetAllChTimeout();
-    }
-  };
-  document.addEventListener('touchstart',userActivityHandler,{passive:true});
-  document.addEventListener('mousedown',userActivityHandler);
-  document.addEventListener('scroll',userActivityHandler,true);
-  document.addEventListener('wheel',userActivityHandler,{passive:true});
-
-  function renderAllStations(){
-    const r=cur();if(!r)return;
-    const d0=r.cum[S.idx];
-    const el=$('#chs');if(!el)return;
-    allChActive=true;
-    if(allChTimeout)clearTimeout(allChTimeout);
-    el.innerHTML=`
-      <div style="font-size:12px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
-        <span>⚡ Rota Üzerindeki Tüm Şarjlar (${r.ch.length})</span>
-        <button class="btn" data-act="back-chs" style="padding:2px 8px;font-size:11px;">Geri</button>
-      </div>
-      <div style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px;">
-        ${r.ch.length?r.ch.map(c=>`
-          <div class="chg ${cardClass(c)}" style="width:100%;">
-            <b>${cardTitle(c)}</b>
-            <span class="inf">${cardInfo(c,c.along-d0)}</span>
-            <div style="grid-column:1/-1;display:flex;gap:6px;margin-top:2px;">
-              <button class="btn" style="flex:1;padding:4px 8px;font-size:11px;" data-act="fly-ch" data-id="${c.id}">🗺 Haritada Göster</button>
-              <button class="${btnClass(c)}" style="flex:1;padding:4px 8px;font-size:11px;" data-act="via" data-id="${c.id}">＋ Durak</button>
-            </div>
-          </div>
-        `).join(''):'<span class="mu">Rota üzerinde şarj noktası bulunamadı.</span>'}
-      </div>`;
-    resetAllChTimeout();
   }
   function cardInfo(c,dist){
     let a=0,b=0,k=0,pw=0;
@@ -4882,11 +4924,24 @@
     const t=out.join(' ');toast(t,7000);const v=S.voice;S.voice=true;say(t,2);S.voice=v;
   }
   function chList(){
-    if(allChActive)return;
     const r=cur(),el=$('#chs');if(!el)return;const d0=r.cum[S.idx];
-    const l=r.ch.filter(c=>c.along>d0+300).sort((a,b)=>(isNet(b)?1:0)-(isNet(a)?1:0) || a.along-b.along).slice(0,6);
+    const l=r.ch.filter(c=>c.along>d0+300).sort((a,b)=>a.along-b.along);
     const ag=$('#ast-age');if(ag)ag.textContent='Astor durumu: '+(AS.live?'canlı · ':'')+astorAge();
-    el.innerHTML=l.length?l.map(c=>`<div class="chg ${cardClass(c)}"><b>${cardTitle(c)}</b><span class="inf">${cardInfo(c,c.along-d0)}</span><button class="${btnClass(c)}" data-act="via" data-id="${c.id}">＋ Durak</button></div>`).join(''):'<span class="mu">Önümüzdeki bölümde uygun şarj noktası bulunamadı.</span>';
+    const old=el.querySelector('.stl'),top=old?old.scrollTop:0,etop=el.scrollTop;
+    el.innerHTML=l.length?`<div class="stw"><div class="stl">${l.map(c=>{
+      const cs=c.connectors||[],free=cs.filter(x=>{const t=stState(x);return t!='busy'&&t!='broken'}).length,pw=Math.max(0,...cs.map(x=>+x.power||0));
+      const net=c.isAstor?'Astor':(c.isTrugo?'Trugo':''),col=c.isAstor?'#ff7a00':(c.isTrugo?'#1e88e5':'#2fc46b');
+      const dist=String(fmtD(c.along-d0)).split(' ');
+      return `<div class="st" style="--nc:${col}">
+        <button class="st-go" data-act="fly-ch" data-id="${c.id}" title="Haritada göster">
+          <span class="st-d"><b>${dist[0]}</b><small>${dist.slice(1).join(' ')}</small></span>
+          <span class="st-i"><b>${esc(chName(c).replace(/^\[?(ASTOR|TRUGO)\]?\s*/i,''))}</b>
+            <span>${cs.length?`<em class="${free?'ok':'no'}">● ${free}/${cs.length} müsait</em>`:'<em>Durum yok</em>'}${pw?` <em>${pw} kW</em>`:''}</span>
+            ${net?`<small>${net}</small>`:''}</span>
+        </button>
+        <button class="st-add" data-act="via" data-id="${c.id}" aria-label="Durak ekle">＋</button>
+      </div>`}).join('')}</div></div>`:'<span class="mu">Önümüzde şarj noktası bulunamadı.</span>';
+    const nl=el.querySelector('.stl');if(nl)nl.scrollTop=top;el.scrollTop=etop;
   }
   function setNavUI(on){document.body.classList.toggle('nav',on);['#man','#hud'].forEach(s=>$(s).hidden=!on);$('#top').hidden=on;$('#rc').hidden=true}
 
@@ -4961,9 +5016,8 @@
   (function(){let fails=0;
     function goFS(){if(document.fullscreenElement||document.webkitFullscreenElement)return;
       const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;
-      if(!rf){if(!fails++)toast('Bu tarayıcı tam ekranı desteklemiyor',4000);return}
-      setTimeout(()=>{if(!document.fullscreenElement&&!document.webkitFullscreenElement&&!goFS.told){goFS.told=1;toast('Edge mobil modda tam ekrana izin vermiyor: "Masaüstü sitesi" seç ya da "Telefona ekle" kullan',6000)}},700);
-      try{const r=rf.call(d,{navigationUI:'hide'});r&&r.catch&&r.catch(e=>{if(fails++<2)toast('Tam ekran reddedildi: '+(e&&e.name||e),4000)})}catch(e){if(fails++<2)toast('Tam ekran hatası: '+e.message,4000)}}
+      if(!rf)return;
+      try{const r=rf.call(d,{navigationUI:'hide'});r&&r.catch&&r.catch(()=>{})}catch(e){}}
     addEventListener('click',goFS,true);addEventListener('touchend',goFS,true);
     document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement){removeEventListener('click',goFS,true);removeEventListener('touchend',goFS,true)}});
   })();
@@ -5095,7 +5149,7 @@
     $('#mi').classList.toggle('pulse',dm<100);
     $('#sv').textContent=Math.round(spd);
     const rem=r.dist-pg;$('#eta')&&($('#eta').textContent=clock(new Date(Date.now()+r.time*(rem/r.dist)*1000)));
-    $('#rem')&&($('#rem').textContent=fmtT(r.time*(rem/r.dist))+' · '+fmtD(rem));
+    $('#rem')&&($('#rem').innerHTML='<small>'+fmtT(r.time*(rem/r.dist))+'</small> · '+fmtD(rem));
 
     const viaBox = $('#via-box');
     if(viaBox && r.viaIndex && r.viaIndex > S.idx && S.viaName){
@@ -5220,14 +5274,7 @@
     else if(a=='traffic')toggleTraffic();
     else if(a=='lay')toggleLayout();
     else if(a=='theme')setTheme(!isNight);
-    else if(a=='all-ch')renderAllStations();
-    else if(a=='back-chs'){
-      allChActive=false;
-      if(allChTimeout)clearTimeout(allChTimeout);
-      chList();
-    }
     else if(a=='fly-ch'){
-      resetAllChTimeout();
       const r=cur();if(!r)return;
       const id=b.dataset.id;
       const c=r.ch.find(x=>String(x.id)===String(id))||S.stations.find(s=>String(s.id)===String(id))||(S.astor||[]).find(s=>String(s.id)===String(id))||(S.trugo||[]).find(s=>String(s.id)===String(id));
