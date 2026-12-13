@@ -176,11 +176,11 @@
     #sheet .big,#sheet .tg{display:none}
     @media (orientation:landscape){
       body.nav{font-family:system-ui,Roboto,'Segoe UI',sans-serif}
-      body.nav #man{min-width:113px;left:10px;right:auto;margin:0;width:auto;max-width:none;flex-direction:column;gap:0;padding:6px 14px 4px;text-align:center}
+      body.nav #man{box-sizing:border-box;width:113px;left:auto;right:10px;margin:0;max-width:none;flex-direction:column;gap:0;padding:6px 8px 4px;text-align:center}
       body.nav #mi{width:50px;height:50px}
-      body.nav #md{font-size:20px;font-weight:800;letter-spacing:-.02em}
+      body.nav #md{white-space:nowrap;font-size:20px;font-weight:800;letter-spacing:-.02em}
       body.nav #mt,body.nav #mn{display:none}
-      body.nav #hud{top:calc(var(--mh,110px) + 18px + env(safe-area-inset-top,0px));bottom:auto;left:10px;gap:12px;padding:8px 14px}
+      body.nav #hud{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto;left:auto;right:133px;gap:12px;padding:8px 14px}
       body.nav #hud #sv{font-size:36px}body.nav #hud .hs small{font-size:10px}
       body.nav #sl{width:46px;height:46px;font-size:17px;border-width:5px}
       body.nav #sheet{left:10px;right:auto;margin:0;width:min(46vw,480px);max-width:none;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
@@ -206,14 +206,14 @@
       body.nav:not(.sx) #sheet #rem{font-size:12px!important}
       body.nav #sheet .card>div:first-child>div:first-child{cursor:pointer}
       /* açık: sadece yukarı doğru, ekranı kaplar; genişlik aynı */
-      body.sx #sheet .card{display:flex;flex-direction:column-reverse;max-height:calc(100vh - var(--mh,110px) - var(--hh,60px) - 60px);max-height:calc(100dvh - var(--mh,110px) - var(--hh,60px) - 60px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden}
+      body.sx #sheet .card{display:flex;flex-direction:column-reverse;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden}
       body.sx #sheet .card>div:first-child{flex-wrap:wrap-reverse!important}
       body.sx #sheet .card>div:first-child>div:last-child{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
       body.sx #sheet .chips{flex:1 1 auto;max-height:none;min-height:0}
       #sheet .tg{font-size:0}#sheet .tg::after{content:'▴';font-size:12px}body.sx #sheet .tg::after{content:'▾'}
       body.nav #side,body.nav #vsel{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
       body.nav #rad{left:calc(min(46vw,480px) + 22px);bottom:calc(20px + env(safe-area-inset-bottom,0px))}
-      body.nav #jv{left:calc(var(--mw,100px) + 24px)}
+      body.nav #jv{left:auto;right:10px}
     }
 </style></head>
 <body>
