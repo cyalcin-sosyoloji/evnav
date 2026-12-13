@@ -4892,6 +4892,7 @@
     speechSynthesis.speak(u)}
   /* Tarayıcı ses kilidi: ilk dokunuşta sessiz bir konuşma ile aç */
   addEventListener('pointerdown',function f(){removeEventListener('pointerdown',f,true);TTS.unlocked=true;
+    try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'}).catch(()=>{})}catch(e){}
     try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='tr-TR';speechSynthesis.speak(u)}catch(e){}},true);
   function say(t,pri){if(!S.voice||!('speechSynthesis'in window)||!t)return;
     if(pri==1&&speechSynthesis.speaking){VQ.q={t,ts:Date.now()};return} // ön uyarı, süren cümleyi kesmez
