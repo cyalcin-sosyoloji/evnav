@@ -4866,23 +4866,26 @@
   /* ---------- sesli yönlendirme ---------- */
   let TRV=null;
   const MALE_RE=/tolga|cem\b|ahmet|mehmet|erkek|\bmale\b|\bman\b/i,FEM_RE=/emel|yelda|filiz|seda|female|kad[ıi]n|google/i;
-  let TRX=false;
+  let TRX=false;const BADV=new Set();
   function getVG(){try{return localStorage.getItem('evnav_vg')==='m'?'m':'f'}catch(e){return 'f'}}
   function pickVoice(){const g=getVG();TRV=null;TRX=false;window.__vg=g;window.__vp=g=='m'?0.8:1.1;
     if(!('speechSynthesis'in window))return;
     const vs=speechSynthesis.getVoices().filter(v=>/^tr/i.test(v.lang));if(!vs.length)return;
-    const q=v=>(/natural|neural|premium|enhanced|online/i.test(v.name)?4:0)+(/google|microsoft/i.test(v.name)?2:0);
+    const q=v=>(v.localService?20:0)+(BADV.has(v.name)?-50:0)+(/natural|neural|premium|enhanced/i.test(v.name)?2:0)+(/google/i.test(v.name)?1:0);
     const ok=vs.filter(v=>g=='m'?MALE_RE.test(v.name):(FEM_RE.test(v.name)&&!MALE_RE.test(v.name)));
     if(ok.length){TRV=ok.sort((a,b)=>q(b)-q(a))[0];TRX=true;window.__vp=g=='m'?0.95:1.05}
-    else TRV=vs.sort((a,b)=>q(b)-q(a))[0]}
+    else TRV=vs.sort((a,b)=>q(b)-q(a))[0];
+    if(TRV&&(BADV.has(TRV.name)||TRV.localService===false&&vs.some(v=>v.localService)))TRV=vs.find(v=>v.localService&&!BADV.has(v.name))||null}
   if('speechSynthesis'in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
   const VQ={q:null};
   const TTS={err:'',started:0,fired:0,unlocked:false};
-  function speak1(t){const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=1.03;u.pitch=window.__vp||1;u.volume=1;
+  function speak1(t,retry){const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=1.03;u.pitch=window.__vp||1;u.volume=1;
     if(TRV&&/^tr/i.test(TRV.lang||''))u.voice=TRV;
     window.__u=u; /* Chrome/Edge: utterance çöp toplanırsa ses/onend kesilir */
     TTS.fired++;u.onstart=()=>{TTS.started++;TTS.err=''};
-    const fin=e=>{if(e&&e.type==='error'&&e.error&&!/interrupted|canceled/.test(e.error)){TTS.err=e.error;toast('Ses hatası: '+e.error,4500)}
+    const fin=e=>{if(e&&e.type==='error'&&e.error&&!/interrupted|canceled/.test(e.error)){TTS.err=e.error;
+        if(!retry&&/network|synthesis-unavailable|voice-unavailable|language-unavailable/.test(e.error)){if(TRV)BADV.add(TRV.name);pickVoice();TTS.retried=(TTS.retried|0)+1;return speak1(t,1)}
+        toast('Ses hatası: '+e.error+' — Google TTS\'te Türkçe sesi indir',6000)}
       const q=VQ.q;VQ.q=null;if(q&&S.nav&&Date.now()-q.ts<4000)speak1(q.t)};
     u.onend=fin;u.onerror=fin;
     try{speechSynthesis.resume()}catch(e){}
@@ -5135,7 +5138,7 @@
     else if(a=='vg'){try{localStorage.setItem('evnav_vg',b.dataset.g)}catch(e){}pickVoice();vselMark();$('#vsel').hidden=true;
       if('speechSynthesis'in window){speechSynthesis.cancel();setTimeout(()=>speak1(b.dataset.g=='m'?'Erkek ses seçildi':'Kadın ses seçildi'),80)}toast(b.dataset.g=='m'?'Erkek ses':'Kadın ses')}
     else if(a=='voice'){if(S._vlp){S._vlp=false;return}S.voice=!S.voice;b.innerHTML=S.voice?IC.volOn:IC.volOff;if(!S.voice)speechSynthesis.cancel();else{try{if(window.AndroidBridge&&AndroidBridge.ttsInfo)toast('Ses: '+AndroidBridge.ttsInfo());else{const vs=('speechSynthesis'in window)?speechSynthesis.getVoices():[];const tr=vs.filter(v=>/^tr/i.test(v.lang));
-      toast('Ses testi: motor '+(('speechSynthesis'in window)?'var':'YOK')+' · ses '+vs.length+' · Türkçe '+tr.length+(TRV?' · '+TRV.name:'')+(TTS.err?' · hata '+TTS.err:''),6000)}}catch(e){}
+      toast('Ses testi: motor '+(('speechSynthesis'in window)?'var':'YOK')+' · ses '+vs.length+' · Türkçe '+tr.length+' (yerel '+tr.filter(v=>v.localService).length+')'+(TRV?' · '+TRV.name+(TRV.localService?'':' [ONLINE]'):'')+(TTS.err?' · hata '+TTS.err:''),6000)}}catch(e){}
       overBeep();setTimeout(()=>say('Sesli yönlendirme açık',2),500);
       setTimeout(()=>{if(!TTS.started)toast('Konuşma başlamadı: Türkçe ses verisi veya tarayıcı sorunu',6000)},3500)}}
     else if(a=='traffic')toggleTraffic();
