@@ -4885,7 +4885,7 @@
     TTS.fired++;u.onstart=()=>{TTS.started++;TTS.err=''};
     const fin=e=>{if(e&&e.type==='error'&&e.error&&!/interrupted|canceled/.test(e.error)){TTS.err=e.error;
         if(!retry&&/network|synthesis-unavailable|voice-unavailable|language-unavailable/.test(e.error)){if(TRV)BADV.add(TRV.name);pickVoice();TTS.retried=(TTS.retried|0)+1;return speak1(t,1)}
-        toast('Ses hatası: '+e.error+' — Google TTS\'te Türkçe sesi indir',6000)}
+        }
       const q=VQ.q;VQ.q=null;if(q&&S.nav&&Date.now()-q.ts<4000)speak1(q.t)};
     u.onend=fin;u.onerror=fin;
     try{speechSynthesis.resume()}catch(e){}
@@ -4895,6 +4895,7 @@
     function goFS(){if(document.fullscreenElement||document.webkitFullscreenElement)return;
       const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;
       if(!rf){if(!fails++)toast('Bu tarayıcı tam ekranı desteklemiyor',4000);return}
+      setTimeout(()=>{if(!document.fullscreenElement&&!document.webkitFullscreenElement&&!goFS.told){goFS.told=1;toast('Edge mobil modda tam ekrana izin vermiyor: "Masaüstü sitesi" seç ya da "Telefona ekle" kullan',6000)}},700);
       try{const r=rf.call(d,{navigationUI:'hide'});r&&r.catch&&r.catch(e=>{if(fails++<2)toast('Tam ekran reddedildi: '+(e&&e.name||e),4000)})}catch(e){if(fails++<2)toast('Tam ekran hatası: '+e.message,4000)}}
     addEventListener('click',goFS,true);addEventListener('touchend',goFS,true);
     document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement){removeEventListener('click',goFS,true);removeEventListener('touchend',goFS,true)}});
@@ -5146,10 +5147,7 @@
     else if(a=='rc'){resumeFollow()}
     else if(a=='vg'){try{localStorage.setItem('evnav_vg',b.dataset.g)}catch(e){}pickVoice();vselMark();$('#vsel').hidden=true;
       if('speechSynthesis'in window){speechSynthesis.cancel();setTimeout(()=>speak1(b.dataset.g=='m'?'Erkek ses seçildi':'Kadın ses seçildi'),80)}toast(b.dataset.g=='m'?'Erkek ses':'Kadın ses')}
-    else if(a=='voice'){if(S._vlp){S._vlp=false;return}S.voice=!S.voice;b.innerHTML=S.voice?IC.volOn:IC.volOff;if(!S.voice)speechSynthesis.cancel();else{try{if(window.AndroidBridge&&AndroidBridge.ttsInfo)toast('Ses: '+AndroidBridge.ttsInfo());else{const vs=('speechSynthesis'in window)?speechSynthesis.getVoices():[];const tr=vs.filter(v=>/^tr/i.test(v.lang));
-      toast('Ses testi: motor '+(('speechSynthesis'in window)?'var':'YOK')+' · ses '+vs.length+' · Türkçe '+tr.length+' (yerel '+tr.filter(v=>v.localService).length+')'+(TRV?' · '+TRV.name+(TRV.localService?'':' [ONLINE]'):'')+(TTS.err?' · hata '+TTS.err:''),6000)}}catch(e){}
-      overBeep();setTimeout(()=>say('Sesli yönlendirme açık',2),500);
-      setTimeout(()=>{if(!TTS.started)toast('Konuşma başlamadı: Türkçe ses verisi veya tarayıcı sorunu',6000)},3500)}}
+    else if(a=='voice'){if(S._vlp){S._vlp=false;return}S.voice=!S.voice;b.innerHTML=S.voice?IC.volOn:IC.volOff;if(!S.voice)speechSynthesis.cancel();else{try{if(window.AndroidBridge&&AndroidBridge.ttsInfo)toast('Ses: '+AndroidBridge.ttsInfo())}catch(e){}say('Sesli yönlendirme açık',2)}}
     else if(a=='traffic')toggleTraffic();
     else if(a=='lay')toggleLayout();
     else if(a=='theme')setTheme(!isNight);
