@@ -254,16 +254,21 @@
     });
     return out;
   }
-  function favToText(){return getFavs().map(x=>(+x.lat).toFixed(6)+', '+(+x.lon).toFixed(6)+' '+x.name).join('\n')}
+  const QUICK_NAMES={ev:'🏠 Ev',is:'🏢 İş'};
+  function quickToItems(){const o=[];['ev','is'].forEach(k=>{try{const v=JSON.parse(localStorage.getItem('evnav_'+k)||'null');if(v&&isFinite(v.lat)&&isFinite(v.lon))o.push({name:QUICK_NAMES[k],lat:+v.lat,lon:+v.lon})}catch(e){}});return o}
+  function quickKind(name){const n=String(name||'').trim().toLocaleLowerCase('tr-TR');return /^(🏠\s*)?ev$/u.test(n)?'ev':/^(🏢\s*)?iş$/u.test(n)?'is':null}
+  function favToText(){return quickToItems().concat(getFavs()).map(x=>(+x.lat).toFixed(6)+', '+(+x.lon).toFixed(6)+' '+x.name).join('\n')}
   function mergeFavs(items){
-    const f=getFavs();let added=0,renamed=0;
+    const f=getFavs();let added=0,renamed=0,quick=0;
     items.forEach(it=>{
+      const qk=quickKind(it.name);
+      if(qk){localStorage.setItem('evnav_'+qk,JSON.stringify({name:QUICK_NAMES[qk],lon:it.lon,lat:it.lat}));quick++;return}
       const ex=f.find(x=>favKey(x)===favKey(it));
       if(ex){if(ex.name!==it.name){ex.name=it.name;renamed++}}
       else{f.push({name:it.name,lon:it.lon,lat:it.lat});added++}
     });
     localStorage.setItem('evnav_favs',JSON.stringify(f.slice(0,500)));
-    return {added,renamed};
+    return {added,renamed,quick};
   }
   const DEFAULT_FAVS_TXT=``; // varsayılan favori yok (herkes kendi favorilerini ekler)
   (function seedFavs(){ // yalnızca bir kez, mevcut favorilerle birleştirir
@@ -286,7 +291,7 @@
   function openFavBackup(){
     $('#res').innerHTML='';
     $('#fbk-t').value=favToText();
-    $('#fbk-s').textContent=getFavs().length+' favori kayıtlı';
+    $('#fbk-s').textContent=getFavs().length+' favori'+(quickToItems().length?' + Ev/İş':'')+' kayıtlı';
     $('#fbk').hidden=false;
   }
   function showFavsAndRecent(){
@@ -5130,7 +5135,7 @@
     else if(a=='astor-refresh')updateAstorLive(true);
     else if(a=='fav-backup')openFavBackup();
     else if(a=='fbk-close')$('#fbk').hidden=true;
-    else if(a=='fbk-show'){$('#fbk-t').value=favToText();$('#fbk-s').textContent=getFavs().length+' favori kayıtlı'}
+    else if(a=='fbk-show'){$('#fbk-t').value=favToText();$('#fbk-s').textContent=getFavs().length+' favori'+(quickToItems().length?' + Ev/İş':'')+' kayıtlı'}
     else if(a=='fbk-copy'){const ok=await copyTxt($('#fbk-t').value);toast(ok?'Kopyalandı':'Kopyalanamadı, metni seçip elle kopyalayın')}
     else if(a=='adm'){openAdmin()}
     else if(a=='fbk-share'){const t=$('#fbk-t').value;try{if(window.AndroidBridge&&AndroidBridge.shareText)AndroidBridge.shareText(t);else if(navigator.share)navigator.share({text:t});else toast('Paylaşma desteklenmiyor')}catch(e){toast('Paylaşılamadı')}}
@@ -5140,8 +5145,8 @@
       if(!items.length){toast('Geçerli satır bulunamadı (enlem, boylam isim)');return}
       const r=mergeFavs(items);
       $('#fbk-t').value=favToText();
-      $('#fbk-s').textContent=getFavs().length+' favori kayıtlı';
-      toast(r.added+' eklendi'+(r.renamed?', '+r.renamed+' ismi güncellendi':''));
+      $('#fbk-s').textContent=getFavs().length+' favori'+(quickToItems().length?' + Ev/İş':'')+' kayıtlı';
+      toast(r.added+' eklendi'+(r.renamed?', '+r.renamed+' ismi güncellendi':'')+(r.quick?', Ev/İş güncellendi':''));
     }
     else if(a=='loc'){S.me=null;locate(true)}
     else if(a=='rc'){resumeFollow()}
