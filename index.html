@@ -197,7 +197,20 @@
       body.nav #sheet .chg b{font-size:21px!important;font-weight:800}
       body.nav #sheet .chg .inf{font-size:18px!important;font-weight:600;white-space:normal}
       body.nav #sheet .chg button{font-size:18px!important;padding:13px 16px!important}
-      body.sc #sheet .chips,body.sc #sheet #via-box{display:none!important}
+      /* kapalı (varsayılan): tek satır, yarı boyut */
+      body.nav:not(.sx) #sheet{width:auto;min-width:230px}
+      body.nav:not(.sx) #sheet .card{padding:6px 14px}
+      body.nav:not(.sx) #sheet .card::before{display:none}
+      body.nav:not(.sx) #sheet .card>div:first-child>div:last-child,body.nav:not(.sx) #sheet #via-box,body.nav:not(.sx) #sheet .chips{display:none!important}
+      body.nav:not(.sx) #sheet #eta{font-size:15px!important}
+      body.nav:not(.sx) #sheet #rem{font-size:10px!important}
+      body.nav #sheet .card>div:first-child>div:first-child{cursor:pointer}
+      /* açık: sadece yukarı doğru, ekranı kaplar; genişlik aynı */
+      body.sx #sheet{top:calc(8px + env(safe-area-inset-top,0px))}
+      body.sx #sheet .card{height:100%;display:flex;flex-direction:column;overflow:hidden}
+      body.sx #sheet .card>div:first-child>div:last-child{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
+      body.sx #sheet .chips{flex:1;max-height:none;min-height:0}
+      #sheet .tg{font-size:0}#sheet .tg::after{content:'▴';font-size:17px}body.sx #sheet .tg::after{content:'▾'}
       body.nav #side,body.nav #vsel{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
       body.nav #rad{left:calc(min(46vw,480px) + 22px);bottom:calc(20px + env(safe-area-inset-bottom,0px))}
       body.nav #jv{left:calc(var(--mw,100px) + 24px)}
@@ -4783,7 +4796,7 @@
 
     $('#sheet').innerHTML=`<div class="card pad">
      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:nowrap;">
-       <div style="min-width:0;flex:1;"><b id="eta" style="font-size:16px"></b> <span id="rem" class="mu" style="font-size:11px"></span><div id="ast-age" class="mu" style="font-size:10px"></div></div>
+       <div data-act="sheet-tg" style="min-width:0;flex:1;"><b id="eta" style="font-size:16px"></b> <span id="rem" class="mu" style="font-size:11px"></span><div id="ast-age" class="mu" style="font-size:10px"></div></div>
        <div style="display:flex;gap:3px;flex:none;align-items:center;">
          <button class="btn big" data-act="nextch">🔊 Sıradaki şarj</button><button class="btn tg" data-act="sheet-tg" title="Aç/kapat">▾</button><button class="btn" data-act="all-ch" title="Rota üzerindeki tüm şarjlar" style="padding:6px 8px;font-size:11px;min-width:0;">⚡ Tümü</button>
          ${S.sim?`<button class="btn" data-act="mult" style="padding:6px 8px;font-size:11px;min-width:0;">${S.mult}×</button>`:''}<button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:6px 8px;font-size:11px;min-width:0;">⟳</button><button class="btn" data-act="end" style="padding:6px 8px;font-size:11px;min-width:0;">Bitir</button>
@@ -5192,7 +5205,7 @@
       toast(r.added+' eklendi'+(r.renamed?', '+r.renamed+' ismi güncellendi':'')+(r.quick?', Ev/İş güncellendi':''));
     }
     else if(a=='nextch'){nextChargerSpeech()}
-    else if(a=='sheet-tg'){const c=document.body.classList.toggle('sc');b.textContent=c?'▴':'▾'}
+    else if(a=='sheet-tg'){document.body.classList.toggle('sx')}
     else if(a=='loc'){S.me=null;locate(true)}
     else if(a=='rc'){resumeFollow()}
     else if(a=='vg'){try{localStorage.setItem('evnav_vg',b.dataset.g)}catch(e){}pickVoice();vselMark();$('#vsel').hidden=true;
