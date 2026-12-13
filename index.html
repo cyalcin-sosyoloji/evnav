@@ -171,7 +171,35 @@
     body.land #side svg{width:25px;height:25px}
     body.land #vsel{right:calc(76px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))}
     #side #lay.on{background:var(--ac);color:#111}
-  </style></head>
+  
+    /* ===== Yatay ekran (araç) düzeni: sadece landscape + navigasyon ===== */
+    #sheet .big,#sheet .tg{display:none}
+    @media (orientation:landscape){
+      body.nav{font-family:system-ui,Roboto,'Segoe UI',sans-serif}
+      body.nav #man{left:10px;right:auto;margin:0;width:auto;max-width:none;flex-direction:column;gap:0;padding:8px 18px 6px;text-align:center}
+      body.nav #mi{width:108px;height:108px}
+      body.nav #md{font-size:44px;font-weight:800;letter-spacing:-.02em}
+      body.nav #mt,body.nav #mn{display:none}
+      body.nav #hud{top:calc(env(safe-area-inset-top,0px) + 196px);bottom:auto;left:10px;gap:16px;padding:10px 18px}
+      body.nav #hud #sv{font-size:48px}body.nav #hud .hs small{font-size:13px}
+      body.nav #sl{width:62px;height:62px;font-size:23px;border-width:6px}
+      body.nav #sheet{left:10px;right:auto;margin:0;width:min(46vw,480px);max-width:none;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+      body.nav #sheet .card>div:first-child{flex-wrap:wrap!important;gap:8px!important}
+      body.nav #sheet #eta{font-size:30px!important;font-weight:800}
+      body.nav #sheet #rem{font-size:20px!important;font-weight:700;color:var(--tx)}
+      body.nav #sheet #ast-age{display:none}
+      body.nav #sheet .btn{font-size:17px!important;padding:11px 14px!important}
+      body.nav #sheet .big{display:inline-block;flex:1 1 100%;background:var(--ac);color:#111;font-weight:800;font-size:21px!important;padding:15px 14px!important;border-radius:14px;order:-1}
+      body.nav #sheet .tg{display:inline-block}
+      body.nav #sheet #via-box{font-size:19px!important;font-weight:700}
+      body.nav #sheet #via-box div{font-size:17px!important}
+      body.nav #sheet .chips{flex-direction:column;max-height:32vh;overflow-y:auto;overflow-x:hidden}
+      body.nav #sheet .chg b{font-size:21px!important;font-weight:800}
+      body.nav #sheet .chg .inf{font-size:18px!important;font-weight:600;white-space:normal}
+      body.nav #sheet .chg button{font-size:18px!important;padding:13px 16px!important}
+      body.sc #sheet .chips,body.sc #sheet #via-box{display:none!important}
+    }
+</style></head>
 <body>
 <div id="map"></div>
 <div id="top">
@@ -4754,7 +4782,7 @@
      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:nowrap;">
        <div style="min-width:0;flex:1;"><b id="eta" style="font-size:16px"></b> <span id="rem" class="mu" style="font-size:11px"></span><div id="ast-age" class="mu" style="font-size:10px"></div></div>
        <div style="display:flex;gap:3px;flex:none;align-items:center;">
-         <button class="btn" data-act="all-ch" title="Rota üzerindeki tüm şarjlar" style="padding:6px 8px;font-size:11px;min-width:0;">⚡ Tümü</button>
+         <button class="btn big" data-act="nextch">🔊 Sıradaki şarj</button><button class="btn tg" data-act="sheet-tg" title="Aç/kapat">▾</button><button class="btn" data-act="all-ch" title="Rota üzerindeki tüm şarjlar" style="padding:6px 8px;font-size:11px;min-width:0;">⚡ Tümü</button>
          ${S.sim?`<button class="btn" data-act="mult" style="padding:6px 8px;font-size:11px;min-width:0;">${S.mult}×</button>`:''}<button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:6px 8px;font-size:11px;min-width:0;">⟳</button><button class="btn" data-act="end" style="padding:6px 8px;font-size:11px;min-width:0;">Bitir</button>
        </div>
      </div>
@@ -4818,6 +4846,18 @@
     (c.connectors||[]).forEach(x=>{const st=stState(x);if(st=='busy')b++;else if(st=='broken')k++;else a++;if(x.power>pw)pw=x.power});
     if(!(c.connectors||[]).length)return fmtD(dist);
     return fmtD(dist)+' · <span style="color:var(--ok);font-weight:700">● '+a+'</span>'+(b?' <span style="color:var(--err);font-weight:700">● '+b+'</span>':'')+(k?' <span style="color:var(--warn);font-weight:700">● '+k+'</span>':'')+(pw?' · '+pw+' kW':'');
+  }
+  function nextChargerSpeech(){
+    const r=cur();if(!r||!S.nav)return;const d0=r.cum[S.idx],out=[];
+    const info=c=>{const cs=c.connectors||[];if(!cs.length)return 'soket bilgisi yok';
+      const fr=cs.filter(cn=>stState(cn)=='free'||(stState(cn)!='busy'&&stState(cn)!='broken'));
+      if(!fr.length)return 'şu an soketler dolu';
+      const pw=Math.max(0,...fr.map(cn=>cn.power||0));return 'şu an soket boş'+(pw?', güç '+Math.round(pw)+' kilovat':'')};
+    const hasVia=r.viaIndex&&r.viaIndex>S.idx&&S.viaName;
+    if(hasVia){const vd=r.viaDist-d0;out.push('Durağınız '+S.viaName.replace(/[^\p{L}\p{N} ]/gu,'').trim()+', '+spk(vd)+' sonra'+(S.activeViaStation?', '+info(S.activeViaStation):'')+'.')}
+    const c=r.ch.filter(x=>x.along>d0+100&&(!S.activeViaStation||x.id!==S.activeViaStation.id)).sort((a,b)=>a.along-b.along)[0];
+    out.push(c?'Bir sonraki şarj istasyonu yolun sağında ve '+spk(c.along-d0)+' sonra. '+cap(info(c))+'.':'Rota üzerinde yakında şarj istasyonu yok.');
+    const t=out.join(' ');toast(t,7000);const v=S.voice;S.voice=true;say(t,2);S.voice=v;
   }
   function chList(){
     if(allChActive)return;
@@ -5148,6 +5188,8 @@
       $('#fbk-s').textContent=getFavs().length+' favori'+(quickToItems().length?' + Ev/İş':'')+' kayıtlı';
       toast(r.added+' eklendi'+(r.renamed?', '+r.renamed+' ismi güncellendi':'')+(r.quick?', Ev/İş güncellendi':''));
     }
+    else if(a=='nextch'){nextChargerSpeech()}
+    else if(a=='sheet-tg'){const c=document.body.classList.toggle('sc');b.textContent=c?'▴':'▾'}
     else if(a=='loc'){S.me=null;locate(true)}
     else if(a=='rc'){resumeFollow()}
     else if(a=='vg'){try{localStorage.setItem('evnav_vg',b.dataset.g)}catch(e){}pickVoice();vselMark();$('#vsel').hidden=true;
