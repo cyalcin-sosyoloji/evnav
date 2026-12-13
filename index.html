@@ -176,13 +176,13 @@
     #sheet .big,#sheet .tg{display:none}
     @media (orientation:landscape){
       body.nav{font-family:system-ui,Roboto,'Segoe UI',sans-serif}
-      body.nav #man{left:10px;right:auto;margin:0;width:auto;max-width:none;flex-direction:column;gap:0;padding:8px 18px 6px;text-align:center}
-      body.nav #mi{width:108px;height:108px}
-      body.nav #md{font-size:44px;font-weight:800;letter-spacing:-.02em}
+      body.nav #man{left:10px;right:auto;margin:0;width:auto;max-width:none;flex-direction:column;gap:0;padding:6px 14px 4px;text-align:center}
+      body.nav #mi{width:36px;height:36px}
+      body.nav #md{font-size:33px;font-weight:800;letter-spacing:-.02em}
       body.nav #mt,body.nav #mn{display:none}
-      body.nav #hud{top:calc(env(safe-area-inset-top,0px) + 196px);bottom:auto;left:10px;gap:16px;padding:10px 18px}
-      body.nav #hud #sv{font-size:48px}body.nav #hud .hs small{font-size:13px}
-      body.nav #sl{width:62px;height:62px;font-size:23px;border-width:6px}
+      body.nav #hud{top:calc(var(--mh,110px) + 18px + env(safe-area-inset-top,0px));bottom:auto;left:10px;gap:12px;padding:8px 14px}
+      body.nav #hud #sv{font-size:36px}body.nav #hud .hs small{font-size:10px}
+      body.nav #sl{width:46px;height:46px;font-size:17px;border-width:5px}
       body.nav #sheet{left:10px;right:auto;margin:0;width:min(46vw,480px);max-width:none;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
       body.nav #sheet .card>div:first-child{flex-wrap:wrap!important;gap:8px!important}
       body.nav #sheet #eta{font-size:30px!important;font-weight:800}
@@ -198,6 +198,9 @@
       body.nav #sheet .chg .inf{font-size:18px!important;font-weight:600;white-space:normal}
       body.nav #sheet .chg button{font-size:18px!important;padding:13px 16px!important}
       body.sc #sheet .chips,body.sc #sheet #via-box{display:none!important}
+      body.nav #side,body.nav #vsel{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+      body.nav #rad{left:calc(min(46vw,480px) + 22px);bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+      body.nav #jv{left:calc(var(--mw,100px) + 24px)}
     }
 </style></head>
 <body>
