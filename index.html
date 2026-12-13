@@ -185,18 +185,18 @@
       body.nav #sl{width:46px;height:46px;font-size:17px;border-width:5px}
       body.nav #sheet{left:10px;right:auto;margin:0;width:min(46vw,480px);max-width:none;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
       body.nav #sheet .card>div:first-child{flex-wrap:wrap!important;gap:8px!important}
-      body.nav #sheet #eta{font-size:30px!important;font-weight:800}
-      body.nav #sheet #rem{font-size:20px!important;font-weight:700;color:var(--tx)}
+      body.nav #sheet #eta{font-size:21px!important;font-weight:800}
+      body.nav #sheet #rem{font-size:14px!important;font-weight:700;color:var(--tx)}
       body.nav #sheet #ast-age{display:none}
-      body.nav #sheet .btn{font-size:17px!important;padding:11px 14px!important}
+      body.nav #sheet .btn{font-size:12px!important;padding:8px 10px!important}
       body.nav #sheet .big{display:inline-block;flex:1 1 100%;background:var(--ac);color:#111;font-weight:800;font-size:21px!important;padding:15px 14px!important;border-radius:14px;order:-1}
       body.nav #sheet .tg{display:inline-block}
-      body.nav #sheet #via-box{font-size:19px!important;font-weight:700}
-      body.nav #sheet #via-box div{font-size:17px!important}
+      body.nav #sheet #via-box{font-size:13px!important;font-weight:700}
+      body.nav #sheet #via-box div{font-size:12px!important}
       body.nav #sheet .chips{flex-direction:column;max-height:32vh;overflow-y:auto;overflow-x:hidden}
-      body.nav #sheet .chg b{font-size:21px!important;font-weight:800}
-      body.nav #sheet .chg .inf{font-size:18px!important;font-weight:600;white-space:normal}
-      body.nav #sheet .chg button{font-size:18px!important;padding:13px 16px!important}
+      body.nav #sheet .chg b{font-size:15px!important;font-weight:800}
+      body.nav #sheet .chg .inf{font-size:13px!important;font-weight:600;white-space:normal}
+      body.nav #sheet .chg button{font-size:13px!important;padding:9px 11px!important}
       /* kapalı (varsayılan): tek satır, yarı boyut */
       body.nav:not(.sx) #sheet{width:auto;min-width:230px}
       body.nav:not(.sx) #sheet .card{padding:6px 14px}
@@ -206,11 +206,11 @@
       body.nav:not(.sx) #sheet #rem{font-size:12px!important}
       body.nav #sheet .card>div:first-child>div:first-child{cursor:pointer}
       /* açık: sadece yukarı doğru, ekranı kaplar; genişlik aynı */
-      body.sx #sheet .card{display:flex;flex-direction:column-reverse;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px));overflow:hidden}
+      body.sx #sheet .card{display:flex;flex-direction:column-reverse;max-height:calc(100vh - var(--mh,110px) - var(--hh,60px) - 60px);max-height:calc(100dvh - var(--mh,110px) - var(--hh,60px) - 60px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden}
       body.sx #sheet .card>div:first-child{flex-wrap:wrap-reverse!important}
       body.sx #sheet .card>div:first-child>div:last-child{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
       body.sx #sheet .chips{flex:1 1 auto;max-height:none;min-height:0}
-      #sheet .tg{font-size:0}#sheet .tg::after{content:'▴';font-size:17px}body.sx #sheet .tg::after{content:'▾'}
+      #sheet .tg{font-size:0}#sheet .tg::after{content:'▴';font-size:12px}body.sx #sheet .tg::after{content:'▾'}
       body.nav #side,body.nav #vsel{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
       body.nav #rad{left:calc(min(46vw,480px) + 22px);bottom:calc(20px + env(safe-area-inset-bottom,0px))}
       body.nav #jv{left:calc(var(--mw,100px) + 24px)}
@@ -5244,6 +5244,7 @@
   });
   /* panel boşken dolarsa yay animasyonuyla girer (yeniden çizimlerde tekrarlanmaz) */
   (function(){const sh=$('#sheet');let had=false;new MutationObserver(()=>{const has=sh.childElementCount>0;if(has&&!had){sh.classList.remove('in');void sh.offsetWidth;sh.classList.add('in')}had=has}).observe(sh,{childList:true})})();
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('#hud').offsetHeight+'px')).observe($('#hud'));
   const _ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--sh',$('#sheet').offsetHeight+'px'));_ro.observe($('#sheet'));new ResizeObserver(()=>document.documentElement.style.setProperty('--mh',$('#man').offsetHeight+'px')).observe($('#man'));
 </script>
 <script>
