@@ -206,10 +206,10 @@
       body.nav:not(.sx) #sheet #rem{font-size:12px!important}
       body.nav #sheet .card>div:first-child>div:first-child{cursor:pointer}
       /* açık: sadece yukarı doğru, ekranı kaplar; genişlik aynı */
-      body.sx #sheet{top:calc(8px + env(safe-area-inset-top,0px))}
-      body.sx #sheet .card{height:100%;display:flex;flex-direction:column;overflow:hidden}
+      body.sx #sheet .card{display:flex;flex-direction:column-reverse;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px));overflow:hidden}
+      body.sx #sheet .card>div:first-child{flex-wrap:wrap-reverse!important}
       body.sx #sheet .card>div:first-child>div:last-child{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
-      body.sx #sheet .chips{flex:1;max-height:none;min-height:0}
+      body.sx #sheet .chips{flex:1 1 auto;max-height:none;min-height:0}
       #sheet .tg{font-size:0}#sheet .tg::after{content:'▴';font-size:17px}body.sx #sheet .tg::after{content:'▾'}
       body.nav #side,body.nav #vsel{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
       body.nav #rad{left:calc(min(46vw,480px) + 22px);bottom:calc(20px + env(safe-area-inset-bottom,0px))}
@@ -4865,10 +4865,15 @@
   }
   function nextChargerSpeech(){
     const r=cur();if(!r||!S.nav)return;const d0=r.cum[S.idx],out=[];
+    const FREE=/avail|müsait|musait|boş|bos|free|idle|ready/i;
     const info=c=>{const cs=c.connectors||[];if(!cs.length)return 'soket bilgisi yok';
-      const fr=cs.filter(cn=>stState(cn)=='free'||(stState(cn)!='busy'&&stState(cn)!='broken'));
-      if(!fr.length)return 'şu an soketler dolu';
-      const pw=Math.max(0,...fr.map(cn=>cn.power||0));return 'şu an soket boş'+(pw?', güç '+Math.round(pw)+' kilovat':'')};
+      const isFree=cn=>stState(cn)=='available'&&FREE.test(String(cn.status||''));
+      const unk=cs.filter(cn=>stState(cn)=='available'&&!FREE.test(String(cn.status||'')));
+      if(unk.length==cs.length)return 'soket durumu bilinmiyor';
+      const fr=cs.filter(isFree),stale=c.staleSockets||(c.isAstor&&!AS.live);
+      let t=fr.length?cs.length+' soketten '+fr.length+' tanesi boş':cs.length+' soketin hiçbiri boş değil';
+      if(fr.length){const pw=[...new Set(fr.map(cn=>Math.round(+cn.power||0)).filter(Boolean))].sort((x,y)=>y-x).slice(0,2);if(pw.length)t+=', boş olanın gücü '+pw.join(' ve ')+' kilovat'}
+      return t+(stale?'. Durum canlı değil, eski olabilir':'')};
     const hasVia=r.viaIndex&&r.viaIndex>S.idx&&S.viaName;
     if(hasVia){const vd=r.viaDist-d0;out.push('Durağınız '+S.viaName.replace(/[^\p{L}\p{N} ]/gu,'').trim()+', '+spk(vd)+' sonra'+(S.activeViaStation?', '+info(S.activeViaStation):'')+'.')}
     const c=r.ch.filter(x=>x.along>d0+100&&(!S.activeViaStation||x.id!==S.activeViaStation.id)).sort((a,b)=>a.along-b.along)[0];
