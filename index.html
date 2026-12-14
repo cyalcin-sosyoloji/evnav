@@ -321,6 +321,33 @@
       #near .nh,#near .nh+small{flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
       #near .stl{flex:1 1 0;overscroll-behavior:contain}
     </style>
+    <style>
+      #near,#stsheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:520px;margin:auto;height:88vh;height:88dvh;max-height:none;transition:none;will-change:transform;border-radius:24px 24px 0 0;border:0;touch-action:none;overflow:hidden}
+      #stsheet{z-index:25;display:flex;flex-direction:column;gap:10px;padding:0 16px;background:var(--gl);backdrop-filter:blur(18px);box-shadow:var(--shd2)}
+      #stsheet[hidden]{display:none}
+      #near{backdrop-filter:blur(18px)}
+      #near .stl,#stsheet .sdb{flex:1 1 0;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;box-sizing:border-box}
+      #stsheet .grab{flex:none;height:22px;display:grid;place-items:center}
+      #stsheet .grab::after{content:'';width:44px;height:5px;border-radius:3px;background:var(--mu);opacity:.6}
+      .sdh{display:flex;justify-content:space-between;gap:8px}
+      .sdh h3{margin:0;font-size:18px}
+      .sdh button{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:var(--pn)}
+      .sdh small{display:block;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70vw}
+      .sdr{display:flex;justify-content:space-between;align-items:center}
+      .sdr>button{padding:11px 20px;border-radius:12px;border:1.5px solid #00b8de;background:none;font-weight:800}
+      .sds{display:flex;gap:18px;text-align:center}
+      .sds b{font-size:22px}
+      .sds small{display:block;color:var(--mu)}
+      .sdc{display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:8px;border-radius:16px;border:1px solid var(--pn)}
+      .sdc.ok{background:linear-gradient(90deg,transparent 40%,#2fc46b1f)}
+      .sdc small{display:block;color:var(--mu)}
+      .sdc em{font-style:normal;font-weight:700}
+      .sdc.ok em{color:var(--ok)}
+      .sdc.no em{color:var(--err)}
+      .sdc.warn em{color:#e69500}
+      .sdk{font-weight:800;font-size:12px;padding:4px 8px;border-radius:8px;background:var(--pn)}
+      .sdp{margin-left:auto;text-align:right}
+    </style>
 </head>
 <body>
 <div id="map"></div>
@@ -672,7 +699,7 @@
         const p=_deepNum(root,/price|tariff|unitprice|perkwh/i),cons=_deepConns(root,0);if(p)c.price=p;if(cons.length)c.connectors=cons;draw()}catch(e){}}
     }
     btn.addEventListener('click',async()=>{
-      open=true;road.clear();roadErr=false;box.hidden=false;btn.hidden=true;box.innerHTML='<span class="mu">Konum alınıyor…</span>';
+      open=true;road.clear();roadErr=false;box.hidden=false;box.snap(innerHeight*.4,true);btn.hidden=true;box.innerHTML='<span class="mu">Konum alınıyor…</span>';
       me=await locate(false)||S.me;
       if(!me){open=false;box.hidden=true;btn.hidden=false;return}
       await astorReady;if(!S.astor||!S.astor.length)S.astor=cachedAstor();
@@ -687,23 +714,81 @@
       const b=ev.target.closest('[data-n]');if(!b)return;
       if(b.dataset.n=='x')return close();
       const c=all().find(x=>String(x.id)===b.dataset.id);if(!c)return;
-      if(b.dataset.n=='show'){map.flyTo({center:[c.lon,c.lat],zoom:15});return}
+      if(b.dataset.n=='show'){close();map.flyTo({center:[c.lon,c.lat],zoom:15});openStation(c);return}
       close();S.name=chName(c);$('#q').value=S.name;S.dest=[c.lon,c.lat];await plan(await origin());
     });
-    /* kart parmakla birlikte hareket eder; bırakınca en yakın kademeye oturur */
-    let y0=null,h0=0;
-    box.addEventListener('pointerdown',ev=>{
-      if(ev.target.closest('button')||!ev.target.closest('.grab,.nh,.nh+small'))return;
-      y0=ev.clientY;h0=box.offsetHeight;box.style.transition='none';box.setPointerCapture(ev.pointerId)});
-    box.addEventListener('pointermove',ev=>{if(y0!==null)box.style.height=Math.max(60,Math.min(innerHeight*.85,h0+y0-ev.clientY))+'px'});
-    const drop=()=>{
-      if(y0===null)return;y0=null;box.style.transition='';const h=box.offsetHeight;
-      if(h<90){box.style.height='';return close()}
-      const steps=[120,innerHeight*.45,innerHeight*.85];
-      box.style.height=steps.reduce((a,b)=>Math.abs(b-h)<Math.abs(a-h)?b:a)+'px'};
-    box.addEventListener('pointerup',drop);box.addEventListener('pointercancel',drop);
+    smoothSheet(box,()=>[0,innerHeight*.4,box.offsetHeight-120],close);
     /* rota açılınca gizlen */
     new MutationObserver(()=>{if($('#sheet').childElementCount){close();btn.hidden=true}else btn.hidden=open}).observe($('#sheet'),{childList:true});
+  })();
+
+  /* parmağı takip eden, hızına göre süzülen alt kart */
+  function smoothSheet(el,snaps,onClose){
+    let y=0,y0=0,py=0,y1=null,pt=0,v=0,drag=false,sc=null;
+    const set=(n,anim)=>{y=n;el.style.transition=anim?'transform .34s cubic-bezier(.22,1,.36,1)':'none';el.style.transform='translate3d(0,'+n+'px,0)';
+      const l=el.querySelector('.stl,.sdb');if(l)l.style.paddingBottom=n+'px'};
+    el.snap=(n,fresh)=>{if(fresh)set(el.offsetHeight||innerHeight,false);requestAnimationFrame(()=>requestAnimationFrame(()=>set(n,true)))};
+    el.addEventListener('touchstart',ev=>{if(ev.touches.length>1)return;const t=ev.touches[0];
+      y1=py=t.clientY;y0=y;pt=ev.timeStamp;v=0;drag=false;sc=ev.target.closest('.stl,.sdb')},{passive:true});
+    el.addEventListener('touchmove',ev=>{
+      if(y1===null)return;const c=ev.touches[0].clientY,d=c-y1;
+      if(!drag){
+        /* tarayıcı listeyi kendisi kaydırmaya başlamasın */
+        if(ev.cancelable&&(!sc||y0>1||(sc.scrollTop<=0&&d>0)))ev.preventDefault();
+        if(Math.abs(d)<6)return;
+        /* kart tam açıkken liste kendi kayar; liste en üstteyken aşağı çekmek kartı indirir */
+        if(sc&&y0<=1&&(d<0||sc.scrollTop>0)){y1=null;return}
+        drag=true;y1=c;return;
+      }
+      ev.preventDefault();v=(c-py)/Math.max(1,ev.timeStamp-pt);py=c;pt=ev.timeStamp;
+      set(Math.max(0,y0+c-y1),false)},{passive:false});
+    const end=ev=>{
+      if(y1===null||!drag){y1=null;return}y1=null;drag=false;
+      if(ev.timeStamp-pt>90)v=0;
+      const st=snaps(),p=y+v*220,low=Math.max(...st);
+      if(p>low+60)return onClose();
+      set(st.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:a),true)};
+    el.addEventListener('touchend',end);el.addEventListener('touchcancel',end);
+  }
+
+  /* istasyon kartı */
+  (function(){
+    const el=document.createElement('div');el.id='stsheet';el.hidden=true;document.body.append(el);
+    let cur1=null,dist='';
+    const close=()=>{el.hidden=true;cur1=null};
+    const peek=()=>el.offsetHeight-(188);
+    smoothSheet(el,()=>[0,peek()],close);
+    const kind=x=>/\bAC\b|type ?2/i.test(String(x.type||''))||(+x.power>0&&+x.power<=43)?'AC':'DC';
+    const state=x=>{const t=stState(x);return t=='busy'?['Dolu','no']:t=='broken'?['Arızalı','warn']:/avail|müsait|musait|boş|bos|free|idle|ready/i.test(String(x.status||''))?['Müsait','ok']:['Durum bilinmiyor','']};
+    const tl=p=>{const n=parseFloat(String(p).replace(',','.'));return n>0&&n<100?n.toLocaleString('tr-TR',{minimumFractionDigits:2})+' ₺':''};
+    function draw(c,live){
+      /* canlı detayı gelmeyen Trugo soketlerinin gücü varsayım olduğundan yazılmaz */
+      const cs=c.connectors||[],sure=!c.isTrugo||live;
+      const sum=['DC','AC'].map(k=>{const l=cs.filter(x=>kind(x)==k);return l.length?`<span><b>${l.filter(x=>state(x)[1]=='ok').length}</b> / ${l.length}<small>${k}</small></span>`:''}).join('');
+      const top=el.querySelector('.sdb')?.scrollTop||0,pad=el.querySelector('.sdb')?.style.paddingBottom||peek()+'px';
+      el.innerHTML=`<div class="grab"></div><div class="sdh"><div><h3>${esc(chName(c))}</h3><small>${esc(c.address||'')}</small></div><button data-s="x" aria-label="Kapat">✕</button></div>
+        <div class="sdr"><button data-s="go">Rota ➤</button><div class="sds">${sum||'<small>Soket bilgisi yok</small>'}</div></div>
+        <div class="sdb" style="padding-bottom:${pad}"><p class="mu">${c.isAstor?'Astor':'Trugo'}${dist?' · '+dist:''}${c.isAstor?' · '+(AS.live?'canlı':astorAge()):live?' · canlı':' · canlı detay bekleniyor'}</p>
+        ${cs.map((x,i)=>{const [t,k]=state(x),p=tl(x.price)||tl(c.price);return `<div class="sdc ${k}"><span class="sdk">${kind(x)}</span><span><b>Soket ${i+1}</b><small><em>${t}</em>${sure&&x.power?' · '+esc(String(x.power))+' kW':''}</small></span><span class="sdp">${p?`<b>${p}</b><small>1 kWh ücreti</small>`:'<small>Fiyat yok</small>'}</span></div>`}).join('')}</div>`;
+      el.querySelector('.sdb').scrollTop=top;
+    }
+    window.openStation=async c=>{
+      cur1=c;dist='';let live=false;el.hidden=false;el.innerHTML='';draw(c,false);el.snap(peek(),true);
+      const me=S.me;
+      if(me)tfetch('https://router.project-osrm.org/route/v1/driving/'+me[0]+','+me[1]+';'+c.lon+','+c.lat+'?overview=false',{},12000).then(r=>r.json()).then(j=>{
+        if(cur1===c&&j.routes){dist=fmtD(j.routes[0].distance);draw(c,live)}}).catch(()=>{});
+      if(c.isTrugo)try{
+        const j=await netCall('trugo_detail',{id:c.rid},30000),root=j.data||j.result||j,cons=_deepConns(root,0);
+        if(j.error||!cons.length)return;
+        c.connectors=cons;c.price=_deepNum(root,/price|tariff|unitprice|perkwh/i)||c.price;live=true;if(cur1===c)draw(c,true);
+      }catch(e){}
+    };
+    el.addEventListener('click',async ev=>{
+      const b=ev.target.closest('[data-s]'),c=cur1;if(!b||!c)return;
+      close();if(b.dataset.s=='x')return;
+      S.name=chName(c);$('#q').value=S.name;S.dest=[c.lon,c.lat];await plan(await origin());
+    });
+    new MutationObserver(()=>{if($('#sheet').childElementCount)close()}).observe($('#sheet'),{childList:true});
   })();
 
   /* sesli arama */
@@ -5998,10 +6083,7 @@
     const props=f.properties;
     const allList=[...(S.astor||cachedAstor()||[]),...(S.trugo||[])];
     const c=allList.find(x=>x.id===props.id);if(!c)return;
-    const ast=c.isAstor,tru=c.isTrugo;
-    new maplibregl.Popup({offset:16}).setLngLat([c.lon,c.lat]).setHTML(
-      `<b>${cardTitle(c)}</b> ${ast?'<br><b style="color:#ff7a00;">⚡ Resmi Astor Şarj</b>':''}${tru?'<br><b style="color:#1e88e5;">⚡ Trugo Şarj</b><div class="trd" data-trid="'+esc(String(c.rid||c.id))+'" style="font-size:11px;color:#888">Canlı detay yükleniyor…</div>':''}<br>${getFullSocketDetail(c)}<br><button class="${ast?'astor-pbtn':(tru?'trugo-pbtn':'')}" style="margin-top:6px;width:100%;font-size:13px;" data-act="goto-st" data-id="${c.id}">🗺 Rota Çiz</button>`
-    ).addTo(map);
+    if(window.openStation)return openStation(c);
   });
   map.on('mouseenter','net-stations-layer',()=>{map.getCanvas().style.cursor='pointer'});
   map.on('mouseleave','net-stations-layer',()=>{map.getCanvas().style.cursor=''});
