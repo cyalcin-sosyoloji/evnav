@@ -314,6 +314,13 @@
       .nh button{width:36px;height:36px;border:0;border-radius:50%;background:var(--pn)}
       body.nav #near,body.nav #nearbtn{display:none}
     </style>
+    <style>
+      #near{height:45vh;max-height:85vh;overflow:hidden;right:12px;width:auto;max-width:420px;transition:height .22s ease;padding-top:0}
+      #near .grab{flex:none;height:24px;display:grid;place-items:center;touch-action:none;cursor:grab}
+      #near .grab::after{content:'';width:44px;height:5px;border-radius:3px;background:var(--mu);opacity:.6}
+      #near .nh,#near .nh+small{flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+      #near .stl{flex:1 1 0;overscroll-behavior:contain}
+    </style>
 </head>
 <body>
 <div id="map"></div>
@@ -649,7 +656,7 @@
       /* yol mesafesi yoksa kuş uçuşu rakam gösterilmez */
       const l=(ok.length?ok:roadErr?all40.map(x=>({c:x.c})):[]).slice(0,30);
       const top=box.querySelector('.stl')?.scrollTop||0;
-      box.innerHTML=`<div class="nh"><b>Yakındaki boş şarjlar</b><button data-n="x" aria-label="Kapat">✕</button></div>
+      box.innerHTML=`<div class="grab"></div><div class="nh"><b>Yakındaki boş şarjlar</b><button data-n="x" aria-label="Kapat">✕</button></div>
         <small class="mu">${note||((roadErr&&!ok.length?'Yol mesafesi alınamadı, sıra yaklaşık · Astor: ':'Yol mesafesine göre · Astor: ')+(AS.live?'canlı':astorAge()))}</small>
         <div class="stl">${l.map(({c,d,t})=>{const f=free(c),pw=Math.max(0,...f.map(x=>+x.power||0)),p=price(c),dist=d!=null?String(fmtD(d)).split(' '):['—',''];
           return `<div class="st" style="--nc:${c.isAstor?'#ff7a00':'#1e88e5'}">
@@ -683,6 +690,18 @@
       if(b.dataset.n=='show'){map.flyTo({center:[c.lon,c.lat],zoom:15});return}
       close();S.name=chName(c);$('#q').value=S.name;S.dest=[c.lon,c.lat];await plan(await origin());
     });
+    /* kart parmakla birlikte hareket eder; bırakınca en yakın kademeye oturur */
+    let y0=null,h0=0;
+    box.addEventListener('pointerdown',ev=>{
+      if(ev.target.closest('button')||!ev.target.closest('.grab,.nh,.nh+small'))return;
+      y0=ev.clientY;h0=box.offsetHeight;box.style.transition='none';box.setPointerCapture(ev.pointerId)});
+    box.addEventListener('pointermove',ev=>{if(y0!==null)box.style.height=Math.max(60,Math.min(innerHeight*.85,h0+y0-ev.clientY))+'px'});
+    const drop=()=>{
+      if(y0===null)return;y0=null;box.style.transition='';const h=box.offsetHeight;
+      if(h<90){box.style.height='';return close()}
+      const steps=[120,innerHeight*.45,innerHeight*.85];
+      box.style.height=steps.reduce((a,b)=>Math.abs(b-h)<Math.abs(a-h)?b:a)+'px'};
+    box.addEventListener('pointerup',drop);box.addEventListener('pointercancel',drop);
     /* rota açılınca gizlen */
     new MutationObserver(()=>{if($('#sheet').childElementCount){close();btn.hidden=true}else btn.hidden=open}).observe($('#sheet'),{childList:true});
   })();
