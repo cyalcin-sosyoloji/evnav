@@ -304,6 +304,16 @@
     <style>
       body.nav #sheet .card>div:first-child>div:first-child{touch-action:none;user-select:none;-webkit-user-select:none;padding:6px 0}
     </style>
+    <style>
+      #nearbtn,#near{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:20;border:1px solid var(--gb);background:var(--gl);box-shadow:var(--shd2)}
+      #nearbtn{padding:13px 18px;border-radius:26px;font-weight:700}
+      #near{width:min(360px,calc(100vw - 24px));max-height:55vh;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:20px;backdrop-filter:blur(18px)}
+      #near[hidden],#nearbtn[hidden]{display:none}
+      #near .stl{max-height:none;min-height:0;flex:0 1 auto}
+      .nh{display:flex;justify-content:space-between;align-items:center}
+      .nh button{width:36px;height:36px;border:0;border-radius:50%;background:var(--pn)}
+      body.nav #near,body.nav #nearbtn{display:none}
+    </style>
 </head>
 <body>
 <div id="map"></div>
@@ -613,6 +623,68 @@
       if(Math.abs(d)<25)return;swiped=Date.now();document.body.classList.toggle('sx',d<0)});
     addEventListener('pointercancel',()=>{y=null});
     addEventListener('click',e=>{if(Date.now()-swiped<400&&e.target.closest('#sheet')){e.stopPropagation();e.preventDefault()}},true);
+  })();
+
+  /* Yakındaki şarjlar: rota yokken, en yakından başlayarak boş soketli istasyonlar */
+  (function(){
+    const btn=document.createElement('button'),box=document.createElement('div');let me=null,open=false,road=new Map(),roadErr=false;
+    const cand=()=>all().filter(c=>free(c).length).map(c=>({c,a:hav(me,[c.lon,c.lat])})).sort((x,y)=>x.a-y.a).slice(0,40);
+    async function roads(){
+      const l=cand().filter(x=>!road.has(x.c.id));if(!l.length)return;
+      try{
+        const pts=[me,...l.map(x=>[x.c.lon,x.c.lat])].map(p=>p[0].toFixed(6)+','+p[1].toFixed(6)).join(';');
+        const r=await tfetch('https://router.project-osrm.org/table/v1/driving/'+pts+'?sources=0&annotations=distance,duration',{},15000),j=await r.json();
+        if(j.code!='Ok')throw 0;
+        l.forEach((x,i)=>road.set(x.c.id,{m:j.distances[0][i+1],t:j.durations[0][i+1]}));roadErr=false;
+      }catch(e){roadErr=true}
+    }
+    btn.id='nearbtn';btn.type='button';btn.textContent='⚡ Yakındaki şarjlar';box.id='near';box.hidden=true;
+    document.body.append(btn,box);
+    const free=c=>(c.connectors||[]).filter(x=>stState(x)=='available'&&/avail|müsait|musait|boş|bos|free|idle|ready/i.test(String(x.status||'')));
+    const price=c=>{const p=(c.connectors||[]).map(x=>parseFloat(String(x.price).replace(',','.'))).concat(c.price||NaN).filter(v=>v>0&&v<100);return p.length?Math.min(...p):null};
+    const all=()=>[...(S.astor||[]),...(S.trugo||[])];
+    function draw(note){
+      if(!open)return;
+      const all40=cand(),ok=all40.filter(x=>road.get(x.c.id)?.m!=null).map(x=>({c:x.c,d:road.get(x.c.id).m,t:road.get(x.c.id).t})).sort((a,b)=>a.d-b.d);
+      /* yol mesafesi yoksa kuş uçuşu rakam gösterilmez */
+      const l=(ok.length?ok:roadErr?all40.map(x=>({c:x.c})):[]).slice(0,30);
+      const top=box.querySelector('.stl')?.scrollTop||0;
+      box.innerHTML=`<div class="nh"><b>Yakındaki boş şarjlar</b><button data-n="x" aria-label="Kapat">✕</button></div>
+        <small class="mu">${note||((roadErr&&!ok.length?'Yol mesafesi alınamadı, sıra yaklaşık · Astor: ':'Yol mesafesine göre · Astor: ')+(AS.live?'canlı':astorAge()))}</small>
+        <div class="stl">${l.map(({c,d,t})=>{const f=free(c),pw=Math.max(0,...f.map(x=>+x.power||0)),p=price(c),dist=d!=null?String(fmtD(d)).split(' '):['—',''];
+          return `<div class="st" style="--nc:${c.isAstor?'#ff7a00':'#1e88e5'}">
+            <button class="st-go" data-n="show" data-id="${esc(c.id)}"><span class="st-d"><b>${dist[0]}</b><small>${dist[1]||''}</small>${t!=null?`<small>${fmtT(t)}</small>`:''}</span>
+            <span class="st-i"><b>${esc(chName(c))}</b><span><em class="ok">● ${f.length}/${c.connectors.length} boş</em>${pw?`<em>${pw} kW</em>`:''}</span>
+            <small>${c.isAstor?'Astor':'Trugo'} · ${p?p.toLocaleString('tr-TR')+' ₺/kWh':'fiyat bilgisi yok'}</small></span></button>
+            <button class="st-add" data-n="go" data-id="${esc(c.id)}" aria-label="Yol tarifi">➤</button></div>`}).join('')||'<span class="mu">'+(all40.length?'Yol mesafesi hesaplanıyor…':'Boş soketi doğrulanan istasyon bulunamadı.')+'</span>'}</div>`;
+      box.querySelector('.stl').scrollTop=top;
+    }
+    async function prices(){
+      const l=(S.trugo||[]).filter(c=>free(c).length&&!price(c)).sort((a,b)=>hav(me,[a.lon,a.lat])-hav(me,[b.lon,b.lat])).slice(0,5);
+      for(const c of l){try{const j=await netCall('trugo_detail',{id:c.rid},20000),root=j.data||j.result||j;
+        const p=_deepNum(root,/price|tariff|unitprice|perkwh/i),cons=_deepConns(root,0);if(p)c.price=p;if(cons.length)c.connectors=cons;draw()}catch(e){}}
+    }
+    btn.addEventListener('click',async()=>{
+      open=true;road.clear();roadErr=false;box.hidden=false;btn.hidden=true;box.innerHTML='<span class="mu">Konum alınıyor…</span>';
+      me=await locate(false)||S.me;
+      if(!me){open=false;box.hidden=true;btn.hidden=false;return}
+      await astorReady;if(!S.astor||!S.astor.length)S.astor=cachedAstor();
+      draw('Güncel durum alınıyor…');
+      const jobs=[];
+      if(!AS.live||Date.now()-AS.ts>60000)jobs.push(refreshAstor().then(x=>{if(x){S.astor=x;rebuildStations()}}));
+      if(typeof loadTrugo==='function')jobs.push(loadTrugo(false));
+      await Promise.allSettled(jobs);await roads();draw();prices();
+    });
+    const close=()=>{open=false;box.hidden=true;btn.hidden=false};
+    box.addEventListener('click',async ev=>{
+      const b=ev.target.closest('[data-n]');if(!b)return;
+      if(b.dataset.n=='x')return close();
+      const c=all().find(x=>String(x.id)===b.dataset.id);if(!c)return;
+      if(b.dataset.n=='show'){map.flyTo({center:[c.lon,c.lat],zoom:15});return}
+      close();S.name=chName(c);$('#q').value=S.name;S.dest=[c.lon,c.lat];await plan(await origin());
+    });
+    /* rota açılınca gizlen */
+    new MutationObserver(()=>{if($('#sheet').childElementCount){close();btn.hidden=true}else btn.hidden=open}).observe($('#sheet'),{childList:true});
   })();
 
   /* sesli arama */
@@ -4503,7 +4575,7 @@
       const id=s.locationId||s.id||(lat+','+lon);
       if(!map[id])map[id]={id,name:s.locationName||s.displayName||s.name||'Astor Şarj',lat,lon,address:s.address||'',connectors:[],isAstor:true};
       const cs=conList(s);
-      if(cs.length)cs.forEach(c=>map[id].connectors.push({power:cPower(c),status:cStatus(c),transaction:c.transaction||null}));
+      if(cs.length)cs.forEach(c=>map[id].connectors.push({power:cPower(c),status:cStatus(c),price:c.price??c.pricePerKwh??c.unitPrice??s.price??null,transaction:c.transaction||null}));
       else if(cStatus(s)||s.power||s.maxPower)map[id].connectors.push({power:cPower(s),status:cStatus(s),transaction:s.transaction||null});
     });
     AS.withCon=Object.values(map).filter(x=>x.connectors.length).length;
