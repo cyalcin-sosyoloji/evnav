@@ -322,7 +322,7 @@
       #near .stl{flex:1 1 0;overscroll-behavior:contain}
     </style>
     <style>
-      #near,#stsheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:520px;margin:auto;height:88vh;height:88dvh;max-height:none;transition:none;will-change:transform;border-radius:24px 24px 0 0;border:0;touch-action:none;overflow:hidden}
+      #near,#stsheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:520px;margin:auto;height:calc(100vh - 10px);height:calc(100dvh - env(safe-area-inset-top,0px) - 10px);max-height:none;transition:none;will-change:transform;border-radius:24px 24px 0 0;border:0;touch-action:none;overflow:hidden}
       #stsheet{z-index:25;display:flex;flex-direction:column;gap:10px;padding:0 16px;background:var(--gl);backdrop-filter:blur(18px);box-shadow:var(--shd2)}
       #stsheet[hidden]{display:none}
       #near{backdrop-filter:blur(18px)}
@@ -699,7 +699,7 @@
         const p=_deepNum(root,/price|tariff|unitprice|perkwh/i),cons=_deepConns(root,0);if(p)c.price=p;if(cons.length)c.connectors=cons;draw()}catch(e){}}
     }
     btn.addEventListener('click',async()=>{
-      open=true;road.clear();roadErr=false;box.hidden=false;box.snap(innerHeight*.4,true);btn.hidden=true;box.innerHTML='<span class="mu">Konum alınıyor…</span>';
+      open=true;road.clear();roadErr=false;box.hidden=false;box.snap(0,true);btn.hidden=true;box.innerHTML='<span class="mu">Konum alınıyor…</span>';
       me=await locate(false)||S.me;
       if(!me){open=false;box.hidden=true;btn.hidden=false;return}
       await astorReady;if(!S.astor||!S.astor.length)S.astor=cachedAstor();
@@ -717,13 +717,13 @@
       if(b.dataset.n=='show'){close();map.flyTo({center:[c.lon,c.lat],zoom:15});openStation(c);return}
       close();S.name=chName(c);$('#q').value=S.name;S.dest=[c.lon,c.lat];await plan(await origin());
     });
-    smoothSheet(box,()=>[0,innerHeight*.4,box.offsetHeight-120],close);
+    smoothSheet(box,close);
     /* rota açılınca gizlen */
     new MutationObserver(()=>{if($('#sheet').childElementCount){close();btn.hidden=true}else btn.hidden=open}).observe($('#sheet'),{childList:true});
   })();
 
   /* parmağı takip eden, hızına göre süzülen alt kart */
-  function smoothSheet(el,snaps,onClose){
+  function smoothSheet(el,onClose){
     let y=0,y0=0,py=0,y1=null,pt=0,v=0,drag=false,sc=null;
     const set=(n,anim)=>{y=n;el.style.transition=anim?'transform .34s cubic-bezier(.22,1,.36,1)':'none';el.style.transform='translate3d(0,'+n+'px,0)';
       const l=el.querySelector('.stl,.sdb');if(l)l.style.paddingBottom=n+'px'};
@@ -745,9 +745,11 @@
     const end=ev=>{
       if(y1===null||!drag){y1=null;return}y1=null;drag=false;
       if(ev.timeStamp-pt>90)v=0;
-      const st=snaps(),p=y+v*220,low=Math.max(...st);
-      if(p>low+60)return onClose();
-      set(st.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:a),true)};
+      /* ara durak yok: yukarı çekince tam açılır, aşağı çekince tam kapanır */
+      const m=y-y0,f=Math.abs(v)>.2?v:0;
+      if(f<0||(!f&&m<-60))return set(0,true);
+      if(f>0||(!f&&m>60))return onClose();
+      set(y0,true)};
     el.addEventListener('touchend',end);el.addEventListener('touchcancel',end);
   }
 
@@ -757,7 +759,7 @@
     let cur1=null,dist='';
     const close=()=>{el.hidden=true;cur1=null};
     const peek=()=>el.offsetHeight-(188);
-    smoothSheet(el,()=>[0,peek()],close);
+    smoothSheet(el,close);
     const kind=x=>/\bAC\b|type ?2/i.test(String(x.type||''))||(+x.power>0&&+x.power<=43)?'AC':'DC';
     const state=x=>{const t=stState(x);return t=='busy'?['Dolu','no']:t=='broken'?['Arızalı','warn']:/avail|müsait|musait|boş|bos|free|idle|ready/i.test(String(x.status||''))?['Müsait','ok']:['Durum bilinmiyor','']};
     const tl=p=>{const n=parseFloat(String(p).replace(',','.'));return n>0&&n<100?n.toLocaleString('tr-TR',{minimumFractionDigits:2})+' ₺':''};
