@@ -191,8 +191,8 @@
       body.nav.land #sheet .btn{font-size:12px!important;padding:8px 10px!important}
       body.nav.land #sheet .big{display:inline-block;flex:1 1 100%;background:var(--ac);color:#111;font-weight:800;font-size:21px!important;padding:15px 14px!important;border-radius:14px;order:-1}
       body.nav.land #sheet .tg{display:inline-block}
-      body.nav.land #sheet #via-box{font-size:13px!important;font-weight:700}
-      body.nav.land #sheet #via-box div{font-size:12px!important}
+      
+      
       body.nav.land #sheet .chips{flex-direction:column;max-height:32vh;overflow-y:auto;overflow-x:hidden}
       body.nav.land #sheet .chg b{font-size:15px!important;font-weight:800}
       body.nav.land #sheet .chg .inf{font-size:13px!important;font-weight:600;white-space:normal}
@@ -201,7 +201,7 @@
       body.nav.land:not(.sx) #sheet{width:auto;min-width:230px}
       body.nav.land:not(.sx) #sheet .card{padding:6px 14px}
       body.nav.land:not(.sx) #sheet .card::before{display:none}
-      body.nav.land:not(.sx) #sheet .card>div:first-child>div:last-child,body.nav.land:not(.sx) #sheet #via-box,body.nav.land:not(.sx) #sheet .chips{display:none!important}
+      body.nav.land:not(.sx) #sheet .card>div:first-child>div:last-child,body.nav.land:not(.sx) #sheet .chips{display:none!important}
       body.nav.land:not(.sx) #sheet #eta{font-size:22.5px!important}
       body.nav.land:not(.sx) #sheet #rem{font-size:27px!important}
       body.nav.land #sheet .card>div:first-child>div:first-child{cursor:pointer}
@@ -363,6 +363,16 @@
       #resume div{display:flex;gap:10px;margin-top:4px}
       #resume button{flex:1;height:46px;border:0;border-radius:14px;font-weight:800;background:var(--pn)}
       #resume button[data-r=go]{flex:2;background:#1f9d55;color:#fff}
+    </style>
+    <style>
+      /* durak kutusu: büyük, okunaklı, araç ekranı için */
+      #via-box .vb-n{font-size:17px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #via-box .vb-r{display:flex;align-items:baseline;gap:10px;margin-top:2px}
+      #via-box .vb-r b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+      #via-box .vb-r span{font-size:17px;color:var(--mu)}
+      #via-box .vb-s div{font-size:15px!important;margin-top:4px!important;line-height:1.35}
+      body.nav.land #sheet #via-box{font-size:inherit!important;font-weight:inherit!important;padding:10px 12px!important;border-left-width:6px!important}
+      body.nav.land:not(.sx) #sheet #via-box .vb-s div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px!important;font-weight:700;margin-top:2px!important}body.nav.land:not(.sx) #sheet #via-box .vb-s .mu{display:none}
     </style>
 </head>
 <body>
@@ -700,8 +710,8 @@
       const l=(ok.length?ok:roadErr?all40.map(x=>({c:x.c})):[]).slice(0,30);
       const top=box.querySelector('.stl')?.scrollTop||0;
       box.innerHTML=`<div class="grab"></div><div class="nh"><b>Yakındaki boş şarjlar</b><button data-n="x" aria-label="Kapat">✕</button></div>
-        <small class="mu">${note||((roadErr&&!ok.length?'Yol mesafesi alınamadı, sıra yaklaşık · Astor: ':'Yol mesafesine göre · Astor: ')+(AS.live?'canlı':astorAge()))}</small>
-        <div class="stl">${l.map(({c,d,t})=>{const f=free(c),pw=Math.max(0,...f.map(x=>+x.power||0)),p=price(c),dist=d!=null?String(fmtD(d)).split(' '):['—',''];
+        <small class="mu">${note||((roadErr&&!ok.length?'Yol mesafesi alınamadı, sıra yaklaşık · ':'Yol mesafesine göre · ')+srcLine())}</small>
+        <div class="stl">${l.map(({c,d,t})=>{const f=free(c),pw=(c.isTrugo&&!c.live)?0:Math.max(0,...f.map(x=>+x.power||0)),p=price(c),dist=d!=null?String(fmtD(d)).split(' '):['—',''];
           return `<div class="st" style="--nc:${c.isAstor?'#ff7a00':'#1e88e5'}">
             <button class="st-go" data-n="show" data-id="${esc(c.id)}"><span class="st-d"><b>${dist[0]}</b><small>${dist[1]||''}</small>${t!=null?`<small>${fmtT(t)}</small>`:''}</span>
             <span class="st-i"><b>${esc(chName(c))}</b><span><em class="ok">● ${f.length}/${c.connectors.length} boş</em>${pw?`<em>${pw} kW</em>`:''}</span>
@@ -712,10 +722,10 @@
     async function prices(){
       const l=(S.trugo||[]).filter(c=>free(c).length&&!price(c)).sort((a,b)=>hav(me,[a.lon,a.lat])-hav(me,[b.lon,b.lat])).slice(0,5);
       for(const c of l){try{const j=await netCall('trugo_detail',{id:c.rid},20000),root=j.data||j.result||j;
-        const p=_deepNum(root,/price|tariff|unitprice|perkwh/i),cons=_deepConns(root,0);if(p)c.price=p;if(cons.length)c.connectors=cons;draw()}catch(e){}}
+        const p=_deepNum(root,/price|tariff|unitprice|perkwh/i),cons=_deepConns(root,0);if(p)c.price=p;if(cons.length){c.connectors=cons;c.live=true}draw()}catch(e){}}
     }
     btn.addEventListener('click',async()=>{
-      open=true;road.clear();roadErr=false;box.hidden=false;box.snap(0,true);btn.hidden=true;box.innerHTML='<span class="mu">Konum alınıyor…</span>';
+      open=true;window.NEAR_OPEN=true;road.clear();roadErr=false;box.hidden=false;box.snap(0,true);btn.hidden=true;box.innerHTML='<span class="mu">Konum alınıyor…</span>';
       me=await locate(false)||S.me;
       if(!me){open=false;box.hidden=true;btn.hidden=false;return}
       await astorReady;if(!S.astor||!S.astor.length)S.astor=cachedAstor();
@@ -725,7 +735,7 @@
       if(typeof loadTrugo==='function')jobs.push(loadTrugo(false));
       await Promise.allSettled(jobs);await roads();draw();prices();
     });
-    const close=()=>{open=false;box.hidden=true;btn.hidden=false};
+    const close=()=>{open=false;window.NEAR_OPEN=false;box.hidden=true;btn.hidden=false};
     box.addEventListener('click',async ev=>{
       const b=ev.target.closest('[data-n]');if(!b)return;
       if(b.dataset.n=='x')return close();
@@ -734,6 +744,8 @@
       close();S.name=chName(c);$('#q').value=S.name;S.dest=[c.lon,c.lat];await plan(await origin());
     });
     smoothSheet(box,close);
+    window.nearRedraw=()=>{if(open){roads().then(()=>draw())}};
+    setInterval(()=>{if(open)draw()},15000);/* yaş yazısı güncel kalsın */
     /* rota açılınca gizlen */
     new MutationObserver(()=>{if($('#sheet').childElementCount){close();btn.hidden=true}else btn.hidden=open}).observe($('#sheet'),{childList:true});
   })();
@@ -786,7 +798,7 @@
       const top=el.querySelector('.sdb')?.scrollTop||0,pad=el.querySelector('.sdb')?.style.paddingBottom||peek()+'px';
       el.innerHTML=`<div class="grab"></div><div class="sdh"><div><h3>${esc(chName(c))}</h3><small>${esc(c.address||'')}</small></div><button data-s="x" aria-label="Kapat">✕</button></div>
         <div class="sdr"><button data-s="go">Rota ➤</button><div class="sds">${sum||'<small>Soket bilgisi yok</small>'}</div></div>
-        <div class="sdb" style="padding-bottom:${pad}"><p class="mu">${c.isAstor?'Astor':'Trugo'}${dist?' · '+dist:''}${c.isAstor?' · '+(AS.live?'canlı':astorAge()):live?' · canlı':' · canlı detay bekleniyor'}</p>
+        <div class="sdb" style="padding-bottom:${pad}"><p class="mu">${c.isAstor?'Astor':'Trugo'}${dist?' · '+dist:''}${c.isAstor?' · '+(AS.live?'canlı · '+fmtAge(Date.now()-AS.ts):'eski veri · '+astorAge()):live?' · canlı detay':' · liste verisi'+(typeof TR!=='undefined'&&TR.ts?' · '+fmtAge(Date.now()-TR.ts):'')+' · canlı detay bekleniyor'}</p>
         ${cs.map((x,i)=>{const [t,k]=state(x),p=tl(x.price)||tl(c.price);return `<div class="sdc ${k}"><span class="sdk">${kind(x)}</span><span><b>Soket ${i+1}</b><small><em>${t}</em>${sure&&x.power?' · '+esc(String(x.power))+' kW':''}</small></span><span class="sdp">${p?`<b>${p}</b><small>1 kWh ücreti</small>`:'<small>Fiyat yok</small>'}</span></div>`}).join('')}</div>`;
       el.querySelector('.sdb').scrollTop=top;
     }
@@ -798,7 +810,7 @@
       if(c.isTrugo)try{
         const j=await netCall('trugo_detail',{id:c.rid},30000),root=j.data||j.result||j,cons=_deepConns(root,0);
         if(j.error||!cons.length)return;
-        c.connectors=cons;c.price=_deepNum(root,/price|tariff|unitprice|perkwh/i)||c.price;live=true;if(cur1===c)draw(c,true);
+        c.connectors=cons;c.live=true;c.price=_deepNum(root,/price|tariff|unitprice|perkwh/i)||c.price;live=true;if(cur1===c)draw(c,true);
       }catch(e){}
     };
     el.addEventListener('click',async ev=>{
@@ -5103,7 +5115,7 @@
 
 
   /* ---------- Canlı durum yenileme: 5 dk'da bir + elle "Güncelle" butonu ---------- */
-  const AST_EVERY=300000; // 5 dakika
+  let AST_EVERY=300000; // 5 dk; navigasyonda / yakın şarj açıkken 90 sn
   const stSig=l=>l.map(s=>s.id+':'+(s.connectors||[]).map(c=>c.status).join(',')).join('|');
   function syncVia(){ // seçili durak istasyonunun canlı bilgisini yeni listeden al
     if(!S.activeViaStation)return;
@@ -5123,7 +5135,7 @@
       // Elle yenilemede her zaman, otomatikte yalnızca değişiklik varsa tüm rota üzerindeki istasyonları yeniden hesapla
       if(manual||stSig(l)!==stSig(S.astor||[]))applyAstor(l);
       else{S.astor=l;rebuildStations()}
-      syncVia();
+      syncVia();window.nearRedraw&&nearRedraw();
       if(S.nav)renderNav();else if(S.routes.length&&cur())renderPreview();
       if(manual){if(tp)await tp;toast(astorInfo()+(typeof TR!=='undefined'?(TR.err?' · Trugo: '+TR.err.slice(0,100):' · Trugo ✓ '+TR.list.length):''))}
       return true;
@@ -5132,7 +5144,9 @@
     }
   }
   setInterval(()=>{
-    if(!S.routes.length||!cur()||!AS.ever)return;
+    AST_EVERY=(S.nav||window.NEAR_OPEN)?90000:300000;
+    if((!S.routes.length||!cur())&&!window.NEAR_OPEN)return;
+    if(!AS.ever&&!window.NEAR_OPEN)return;
     if(Date.now()-(AS.checked||0)<AST_EVERY-5000)return;
     updateAstorLive(false);
   },30000);
@@ -5146,6 +5160,10 @@
      <div class="chips" style="margin-top:10px">${S.routes.map((x,i)=>`<button class="chip ${i==S.sel?'on':''}" data-act="alt" data-i="${i}">${fmtT(x.time)} · ${fmtD(x.dist)}</button>`).join('')}</div>
      <div class="mu" style="margin-top:10px">Tahmini varış ${clock(eta)} · Rota üzerinde sağda <b style="color:var(--ast)">${astorCount} Astor Şarj</b> (toplam ${r.ch.length} şarj)</div>
      <div class="row"><button class="btn p" data-act="go">Yola çık</button><button class="btn" data-act="sim">Simüle et</button><button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:7px 9px;min-width:0;flex:none">⟳</button></div></div>`;
+  }
+  function viaHTML(r,viaRem){
+    const st=S.activeViaStation?getCompactSocketSummary(S.activeViaStation):'';
+    return `<div class="vb-n">🛑 ${esc(S.viaName||'')}</div><div class="vb-r"><b>${fmtD(viaRem)}</b><span>${fmtT(r.time*(viaRem/r.dist))}</span></div><div class="vb-s">${st}</div>`;
   }
   function renderNav(){
     const r=cur();
@@ -5161,8 +5179,7 @@
        </div>
      </div>
      <div id="via-box" style="margin-top:8px;padding:8px 10px;background:var(--pn);border-radius:10px;font-size:12px;border-left:4px solid var(--ast);${hasVia?'':'display:none;'}">
-       <b>🛑 Durak: ${esc(S.viaName||'')}</b> · Kalan: <b>${fmtD(viaRem)}</b> (${fmtT(r.time * (viaRem/r.dist))})
-       <div style="margin-top:2px;font-size:11px;">${S.activeViaStation ? getCompactSocketSummary(S.activeViaStation) : ''}</div>
+       ${hasVia?viaHTML(r,viaRem):''}
      </div>
      <div class="chips" id="chs"></div></div>`;
     chList();
@@ -5190,13 +5207,20 @@
     out.push(c?'Bir sonraki şarj istasyonu yolun sağında ve '+spk(c.along-d0)+' sonra. '+cap(info(c))+'.':'Rota üzerinde yakında şarj istasyonu yok.');
     const t=out.join(' ');toast(t,7000);const v=S.voice;S.voice=true;say(t,2);S.voice=v;
   }
+  /* veri kaynağı ve tazeliği: canlı mı, kaç sn önce */
+  function srcLine(){
+    const a=AS.live?'Astor canlı · '+fmtAge(Date.now()-AS.ts):'Astor eski veri · '+astorAge();
+    const T=typeof TR!=='undefined'?TR:null;
+    const t=T&&T.ts?'Trugo '+fmtAge(Date.now()-T.ts):(T&&T.err?'Trugo alınamadı':'Trugo bekleniyor');
+    return a+' · '+t;
+  }
   function chList(){
     const r=cur(),el=$('#chs');if(!el)return;const d0=r.cum[S.idx];
     const l=r.ch.filter(c=>c.along>d0+300).sort((a,b)=>a.along-b.along);
-    const ag=$('#ast-age');if(ag)ag.textContent='Astor durumu: '+(AS.live?'canlı · ':'')+astorAge();
+    const ag=$('#ast-age');if(ag)ag.textContent=srcLine();
     const old=el.querySelector('.stl'),top=old?old.scrollTop:0,etop=el.scrollTop;
-    el.innerHTML=l.length?`<div class="stw"><div class="stl">${l.map(c=>{
-      const cs=c.connectors||[],free=cs.filter(x=>{const t=stState(x);return t!='busy'&&t!='broken'}).length,pw=Math.max(0,...cs.map(x=>+x.power||0));
+    el.innerHTML=l.length?`<div class="stw"><small class="mu srcl">${srcLine()}</small><div class="stl">${l.map(c=>{
+      const cs=c.connectors||[],free=cs.filter(x=>{const t=stState(x);return t!='busy'&&t!='broken'}).length,pw=(c.isTrugo&&!c.live)?0:Math.max(0,...cs.map(x=>+x.power||0));
       const net=c.isAstor?'Astor':(c.isTrugo?'Trugo':''),col=c.isAstor?'#ff7a00':(c.isTrugo?'#1e88e5':'#2fc46b');
       const dist=String(fmtD(c.along-d0)).split(' ');
       return `<div class="st" style="--nc:${col}">
@@ -5422,7 +5446,7 @@
     if(viaBox && r.viaIndex && r.viaIndex > S.idx && S.viaName){
       const viaRem = r.viaDist - r.cum[S.idx];
       viaBox.style.display = 'block';
-      viaBox.innerHTML = `<b>🛑 Durak: ${esc(S.viaName)}</b> · Kalan: <b>${fmtD(viaRem)}</b> (${fmtT(r.time * (viaRem/r.dist))})<div style="margin-top:2px;font-size:11px;">${S.activeViaStation ? getCompactSocketSummary(S.activeViaStation) : ''}</div>`;
+      viaBox.innerHTML = viaHTML(r,viaRem);
     }
 
     const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500,v*60),sd=S.said[m.idx]|0;
