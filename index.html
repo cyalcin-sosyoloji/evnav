@@ -352,6 +352,18 @@
       /* yenile ve 1×: buton boyu aynı, yalnızca yazı büyük */
       body.nav #sheet .card>div:first-child #ast-ref.btn,body.nav #sheet#sheet .card>div:first-child [data-act=mult].btn{font-size:22px!important;line-height:1;padding-top:0!important;padding-bottom:0!important;height:44px}
     </style>
+    <style>
+      body.nav.land #hud{zoom:1.25}
+      body.nav #sheet#sheet .card>div:first-child #ast-ref.btn{font-size:34px!important;line-height:1}
+    </style>
+    <style>
+      #resume{position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));z-index:40;width:min(420px,calc(100vw - 24px));box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:20px;background:var(--gl);backdrop-filter:blur(18px);box-shadow:var(--shd2);border:1px solid var(--gb)}
+      #resume[hidden]{display:none}
+      #resume small{color:var(--mu)}
+      #resume div{display:flex;gap:10px;margin-top:4px}
+      #resume button{flex:1;height:46px;border:0;border-radius:14px;font-weight:800;background:var(--pn)}
+      #resume button[data-r=go]{flex:2;background:#1f9d55;color:#fff}
+    </style>
 </head>
 <body>
 <div id="map"></div>
@@ -795,6 +807,43 @@
       S.name=chName(c);$('#q').value=S.name;S.dest=[c.lon,c.lat];await plan(await origin());
     });
     new MutationObserver(()=>{if($('#sheet').childElementCount)close()}).observe($('#sheet'),{childList:true});
+  })();
+
+  /* yarım kalan rotayı hatırla: sayfadan çıkıp dönünce "Devam et" sorar */
+  (function(){
+    const K='evnav_trip';let ready=false;
+    const get=()=>{try{const t=JSON.parse(localStorage.getItem(K)||'null');return t&&t.d&&Date.now()-t.ts<12*36e5?t:null}catch(e){return null}};
+    function save(){
+      if(!ready)return;
+      try{
+        if(!S.routes.length||!S.dest)return localStorage.removeItem(K);
+        const v=S.activeViaStation&&!S.viaReached?{id:S.activeViaStation.id,name:S.activeViaStation.name,lon:S.activeViaStation.lon,lat:S.activeViaStation.lat}:null;
+        localStorage.setItem(K,JSON.stringify({n:S.name,d:S.dest,v,nav:!!(S.nav&&!S.sim),ts:Date.now()}));
+      }catch(e){}
+    }
+    setInterval(save,3000);addEventListener('pagehide',save);
+    /* ekran kilidi arka plana gidince bırakılır; geri dönünce yeniden alınır */
+    document.addEventListener('visibilitychange',async()=>{
+      if(document.visibilityState==='hidden')return save();
+      if(S.nav&&!S.sim){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+    });
+    const box=document.createElement('div');box.id='resume';box.hidden=true;document.body.append(box);
+    async function go(t){
+      box.hidden=true;toast('Rota yeniden kuruluyor…');
+      const o=await locate(false)||S.me;if(!o){toast('Konum alınamadı');return}
+      S.name=t.n;S.dest=t.d;$('#q').value=t.n||'';
+      await plan(o);
+      if(t.v){const st=[...(S.astor||[]),...(S.trugo||[])].find(x=>String(x.id)===String(t.v.id))||{...t.v,connectors:[]};await reroute(o,st)}
+      if(t.nav&&S.routes.length)startNav(false);
+    }
+    function ask(){
+      const t=get();ready=true;if(!t)return;
+      const ago=Math.max(1,Math.round((Date.now()-t.ts)/6e4));
+      box.innerHTML=`<b>Yarım kalan rota</b><span>${esc(t.n||'Seçilen nokta')}${t.v?' · durak: '+esc(t.v.name||''):''} <small>(${ago<60?ago+' dk':Math.round(ago/60)+' sa'} önce)</small></span><div><button data-r="go">Devam et</button><button data-r="no">Vazgeç</button></div>`;
+      box.hidden=false;
+      box.onclick=ev=>{const b=ev.target.closest('[data-r]');if(!b)return;if(b.dataset.r=='go')go(t);else{box.hidden=true;try{localStorage.removeItem(K)}catch(e){}}};
+    }
+    setTimeout(ask,2500);
   })();
 
   /* sesli arama */
