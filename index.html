@@ -372,7 +372,10 @@
       #via-box .vb-r span{font-size:17px;color:var(--mu)}
       #via-box .vb-s div{font-size:15px!important;margin-top:4px!important;line-height:1.35}
       body.nav.land #sheet #via-box{font-size:inherit!important;font-weight:inherit!important;padding:10px 12px!important;border-left-width:6px!important}
-      body.nav.land:not(.sx) #sheet #via-box .vb-s div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px!important;font-weight:700;margin-top:2px!important}body.nav.land:not(.sx) #sheet #via-box .vb-s .mu{display:none}
+      #via-box .vb-s div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font-size:17px!important;font-weight:700}
+      #via-box .vb-s .fa{font-size:26px;font-weight:800}
+      #via-box .vb-s .kw{font-size:17px;color:var(--mu)}
+      body.nav.land:not(.sx) #sheet #via-box .vb-s .ag{display:none}
     </style>
 </head>
 <body>
@@ -5098,10 +5101,10 @@
     let available=0,busy=0,broken=0,power=0;
     c.connectors.forEach(cn=>{const s=stState(cn);if(s=='busy')busy++;else if(s=='broken')broken++;else available++;if(cn.power&&cn.power>power)power=cn.power});
     const parts=[];
-    if(available>0)parts.push(`<span style="color:#2fc46b">● ${available} Müsait</span>`);
+    if(available>0)parts.push(`<span class="fa" style="color:#2fc46b">● ${available} Müsait</span>`);
     if(busy>0)parts.push(`<span style="color:#ff4d4d">● ${busy} Dolu</span>`);
     if(broken>0)parts.push(`<span style="color:#ffa500">● ${broken} Arızalı</span>`);
-    return `<div style="font-size:11px;margin-top:2px;">${parts.join(' · ')} <span class="mu">(${power||'?'} kW${c.isAstor?' · '+astorAge():''})</span></div>`;
+    return `<div style="font-size:11px;margin-top:2px;">${parts.join(' · ')} <span class="kw">${power&&!(c.isTrugo&&!c.live)?power+' kW':''}</span><span class="mu ag">${c.isAstor?' · '+astorAge():''}</span></div>`;
   }
   function getFullSocketDetail(c){
     if(!c.connectors || !c.connectors.length) return '<div style="margin-top:2px;color:#666">Soket bilgisi yok'+(AS.rawKeys?'<br><span style="font-size:10px">Yanıt alanları: '+esc(AS.rawKeys)+' · soketli istasyon: '+(AS.withCon||0)+'</span>':'')+'</div>';
