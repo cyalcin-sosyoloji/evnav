@@ -52,6 +52,15 @@
     #sheet .card{border-radius:16px;padding:10px 12px}
     #sheet .btn{padding:7px 12px;font-size:14px}
     #sheet .row+.row,#sheet .row+.chips,#sheet .mu+.row{margin-top:8px}
+    /* rota önizleme: Yola çık / Simüle et üstte, alt kenar (araç sistem çubuğu) kesse de görünür */
+    #sheet .card.pv{display:flex;flex-direction:column;gap:10px}
+    #sheet .card.pv>*{margin-top:0!important;order:3}
+    #sheet .card.pv>.row:first-child{order:0}
+    #sheet .card.pv>.row:last-child{order:1;gap:8px}
+    #sheet .card.pv>.row:last-child .btn{height:50px;font-size:17px;font-weight:700;flex:1 1 0;padding:0 8px;min-width:0}
+    #sheet .card.pv>.row:last-child .btn.p{flex:1.6 1 0}
+    #sheet .card.pv>.row:last-child #ast-ref{flex:none;width:50px;font-size:22px}
+    #sheet .card.pv>.chips{order:2}
     .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scroll-snap-type:x proximity;scrollbar-width:none}
     .chips::-webkit-scrollbar{display:none}
     .chip{flex:none;border:2px solid transparent;border-radius:12px;background:var(--pn);padding:8px 12px;font-weight:600}
@@ -137,6 +146,10 @@
     #q{border-radius:var(--r-lg);padding:15px 18px;font-size:16px;font-weight:500}
     #q::placeholder{color:var(--mu);font-weight:400}
     #res{border-radius:var(--r-md)}
+    body.land #res>div:first-child{font-size:13.8px!important;padding:7px 14px!important}
+    body.land #res button{padding:12.65px 16px;font-size:16.1px}
+    body.land #res .favrow .fdel{width:50.6px;height:50.6px;margin-right:7px}
+    body.land #res .favrow .fdel svg{width:23px;height:23px}
     #res button{border-top-color:var(--gb)}
     #man{border-radius:var(--r-lg)}
     #jv{border-radius:var(--r-md)}
@@ -176,9 +189,9 @@
     #sheet .big,#sheet .tg{display:none}
     @media all{
       body.nav.land{font-family:system-ui,Roboto,'Segoe UI',sans-serif}
-      body.nav.land #man{box-sizing:border-box;width:163px;left:auto;right:10px;margin:0;max-width:none;flex-direction:column;gap:0;padding:6px 8px 4px;text-align:center}
-      body.nav.land #mi{width:100px;height:100px}
-      body.nav.land #md{white-space:nowrap;font-size:20px;font-weight:800;letter-spacing:-.02em}
+      body.nav.land #man{box-sizing:border-box;width:122px;left:auto;right:10px;margin:0;max-width:none;flex-direction:column;gap:0;padding:6px 8px 4px;text-align:center}
+      body.nav.land #mi{width:75px;height:75px}
+      body.nav.land #md{white-space:nowrap;font-size:15px;font-weight:800;letter-spacing:-.02em}
       body.nav.land #mt,body.nav.land #mn{display:none}
       body.nav.land #hud{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto;left:auto;right:183px;gap:12px;padding:8px 14px}
       body.nav.land #hud #sv{font-size:36px}body.nav.land #hud .hs small{font-size:10px}
@@ -218,8 +231,8 @@
       /* sağ butonlar: 2 sütunlu grup, üstteki yön okunu kapatmaz */
       body.nav.land #side{display:grid;grid-template-columns:repeat(2,48px);gap:8px;max-height:none}
       body.nav.land #side button{width:48px;height:48px}
-      body.nav.land #vsel{right:calc(174px + env(safe-area-inset-right,0px))}
-      body.nav.land #jv{right:calc(174px + env(safe-area-inset-right,0px))}
+      body.nav.land #vsel{right:calc(133px + env(safe-area-inset-right,0px))}
+      body.nav.land #jv{right:calc(133px + env(safe-area-inset-right,0px))}
     }
 </style>    <style>
       /* saat ve km büyük, kalan süre yarısı */
@@ -353,7 +366,7 @@
       body.nav #sheet .card>div:first-child #ast-ref.btn,body.nav #sheet#sheet .card>div:first-child [data-act=mult].btn{font-size:22px!important;line-height:1;padding-top:0!important;padding-bottom:0!important;height:44px}
     </style>
     <style>
-      body.nav.land #hud{zoom:1.25}
+      body.nav.land #hud{zoom:.875;box-sizing:border-box;width:calc(122px/.875);left:auto;bottom:auto;right:calc(10px/.875);top:calc((16px + env(safe-area-inset-top,0px) + var(--mh,104px))/.875);justify-content:center;gap:8px;padding:8px}
       body.nav #sheet#sheet .card>div:first-child #ast-ref.btn{font-size:34px!important;line-height:1}
     </style>
     <style>
@@ -972,35 +985,66 @@
   })();
 
   /* ---------- rota ---------- */
-  async function getRoutes(locs){
+  /* iki rota aynı yoldan mı gidiyor? (geometri örnekleme) */
+  function sameRoute(a,b){
+    if(Math.abs(a.dist-b.dist)/Math.max(a.dist,1)>=.04)return false;
+    const A=a.pts,B=b.pts,n=Math.min(60,B.length),k=Math.cos(A[0][1]*Math.PI/180);let hit=0;
+    for(let s=0;s<n;s++){
+      const p=B[Math.floor(s*(B.length-1)/Math.max(n-1,1))];let m=1e9;
+      for(let i=0;i<A.length;i++){const dx=(A[i][0]-p[0])*k,dy=A[i][1]-p[1],d=dx*dx+dy*dy;if(d<m)m=d}
+      if(Math.sqrt(m)*111320<40)hit++;
+    }
+    return hit/n>=.93;
+  }
+  async function getRoutes(locs,multi){
     if(!locs || locs.length < 2 || !locs[0] || !locs[1] || !isFinite(locs[0][0]) || !isFinite(locs[1][0])){
       throw new Error('Geçersiz konum koordinatları');
     }
     const bodyObj={locations:locs.map(p=>({lon:p[0],lat:p[1],type:'break'})),costing:'auto',directions_options:{language:'tr-TR',units:'kilometers'},alternates:locs.length==2?2:0};
-    const bodyStr=JSON.stringify(bodyObj);
+    const many=!!multi&&locs.length==2;
 
-    let j=null,lastErr='';
-    if(window.AndroidBridge && typeof window.AndroidBridge.fetchRoute==='function'){
-      try{
-        const raw=window.AndroidBridge.fetchRoute(bodyStr);
-        if(raw){
-          const t=JSON.parse(raw);
-          if(t && t.trip) j=t; else if(t && t.error) lastErr=t.error+(t.detail?' '+t.detail:'');
-        }
-      }catch(e){console.warn('Native route error:',e)}
-    }
-
-    if(!j || !j.trip){
-      try {
-        const r=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',body:bodyStr});
-        if(r.ok) j=await r.json();
-      } catch(e) {
-        console.warn("JS Valhalla fetch error:", e);
+    /* tek bir Valhalla isteği: önce yerel köprü, sonra web */
+    const valhalla=async(bo)=>{
+      const bs=JSON.stringify(bo);let j=null,err='';
+      if(window.AndroidBridge && typeof window.AndroidBridge.fetchRoute==='function'){
+        try{
+          const raw=window.AndroidBridge.fetchRoute(bs);
+          if(raw){
+            const t=JSON.parse(raw);
+            if(t && t.trip) j=t; else if(t && t.error) err=t.error+(t.detail?' '+t.detail:'');
+          }
+        }catch(e){console.warn('Native route error:',e)}
       }
-    }
+      if(!j || !j.trip){
+        try {
+          const r=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',body:bs});
+          if(r.ok) j=await r.json();
+        } catch(e) {
+          console.warn("JS Valhalla fetch error:", e);
+        }
+      }
+      return {j,err};
+    };
+    const tmo=(p,ms)=>Promise.race([p,new Promise(res=>setTimeout(()=>res({j:null,err:''}),ms))]);
+
+    const baseP=valhalla(bodyObj);
+    /* çok seçenekli mod: en kısa / otoyolsuz / gişesiz varyantları paralel istenir */
+    const variants=many?[['En kısa',{shortest:true}],['Otoyolsuz',{use_highways:0}],['Gişesiz',{use_tolls:0}]]
+      .map(([lb,x])=>({lb,p:tmo(valhalla({...bodyObj,alternates:0,costing_options:{auto:x}}),12000)})):[];
+    const {j,err:lastErr}=await baseP;
 
     if(j && j.trip){
-      return [j.trip,...(j.alternates||[]).map(a=>a.trip)].map(build);
+      if(!many)return [j.trip,...(j.alternates||[]).map(a=>a.trip)].map(build);
+      const out=[];
+      const add=(t,lb,merge)=>{
+        const r=build(t),d=out.find(o=>sameRoute(o,r));
+        if(d){if(merge&&lb&&!d.label.split(' · ').includes(lb))d.label+=' · '+lb;return}
+        r.label=lb;out.push(r);
+      };
+      add(j.trip,'En hızlı',false);
+      for(const v of variants){const x=await v.p;if(x.j&&x.j.trip)add(x.j.trip,v.lb,v.lb==='En kısa')}
+      (j.alternates||[]).forEach(a=>{if(out.length<4)add(a.trip,'Alternatif',false)});
+      return out;
     }
 
     // Fallback: OSRM Routing Engine (Project OSRM)
@@ -1104,7 +1148,7 @@
     try{
       toast('Rota hesaplanıyor…');
       S.start=o;S.viaName=null;S.activeViaStation=null;S.viaReached=false;
-      S.routes=await getRoutes([o,S.dest]);
+      S.routes=await getRoutes([o,S.dest],true);
       S.sel=0;
       drawRoutes();
       fit();
@@ -5158,9 +5202,9 @@
   function renderPreview(){
     const r=cur(),eta=new Date(Date.now()+r.time*1000);
     const astorCount=r.ch.filter(c=>c.isAstor).length;
-    $('#sheet').innerHTML=`<div class="card pad">
+    $('#sheet').innerHTML=`<div class="card pad pv">
      <div class="row"><b>${esc(S.name)}</b><button class="btn" data-act="x">✕</button></div>
-     <div class="chips" style="margin-top:10px">${S.routes.map((x,i)=>`<button class="chip ${i==S.sel?'on':''}" data-act="alt" data-i="${i}">${fmtT(x.time)} · ${fmtD(x.dist)}</button>`).join('')}</div>
+     <div class="chips" style="margin-top:10px">${S.routes.map((x,i)=>`<button class="chip ${i==S.sel?'on':''}" data-act="alt" data-i="${i}">${x.label?`<small style="display:block;font-size:11px;font-weight:700;opacity:.75;white-space:nowrap">${esc(x.label)}</small>`:''}${fmtT(x.time)} · ${fmtD(x.dist)}</button>`).join('')}</div>
      <div class="mu" style="margin-top:10px">Tahmini varış ${clock(eta)} · Rota üzerinde sağda <b style="color:var(--ast)">${astorCount} Astor Şarj</b> (toplam ${r.ch.length} şarj)</div>
      <div class="row"><button class="btn p" data-act="go">Yola çık</button><button class="btn" data-act="sim">Simüle et</button><button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:7px 9px;min-width:0;flex:none">⟳</button></div></div>`;
   }
