@@ -595,6 +595,33 @@
     next.layers.splice(at,0,...under);next.layers.push(...over);
     return next;
   }
+  /* Liberty yol katmanlarını kalınlaştır (yalnız görsel; rota geometrisi değişmez) */
+  const ROAD_K=1.5,roadCache={};
+  function scaleW(e,k){
+    if(typeof e==='number')return +(e*k).toFixed(3);
+    if(!Array.isArray(e))return e;
+    const o=e.slice(),h=e[0];
+    if(h==='interpolate'||h==='interpolate-hcl'||h==='interpolate-lab'){for(let i=4;i<o.length;i+=2)o[i]=scaleW(o[i],k)}
+    else if(h==='step'){o[2]=scaleW(o[2],k);for(let i=4;i<o.length;i+=2)o[i]=scaleW(o[i],k)}
+    else if(h==='case'){for(let i=2;i<o.length-1;i+=2)o[i]=scaleW(o[i],k);o[o.length-1]=scaleW(o[o.length-1],k)}
+    else if(h==='match'){for(let i=3;i<o.length-1;i+=2)o[i]=scaleW(o[i],k);o[o.length-1]=scaleW(o[o.length-1],k)}
+    return o;
+  }
+  function boostRoads(){
+    try{
+      if(usedRaster||trafficOn)return;
+      (map.getStyle().layers||[]).forEach(l=>{
+        if(l.type!=='line'||l['source-layer']!=='transportation')return;
+        if(!/^(road|bridge|tunnel)_/.test(l.id)||/rail|path|pedestrian|ferry|transit|aeroway|steps|cycle/.test(l.id))return;
+        const cur=map.getPaintProperty(l.id,'line-width');if(cur==null)return;
+        const c=roadCache[l.id],js=JSON.stringify(cur);
+        if(c&&c.scaled===js)return;
+        const sc=scaleW(cur,ROAD_K);
+        roadCache[l.id]={scaled:JSON.stringify(sc)};
+        map.setPaintProperty(l.id,'line-width',sc);
+      });
+    }catch(e){console.warn('boostRoads',e)}
+  }
   function firstSymbolId(){try{const L=map.getStyle().layers;let at=0;L.forEach((l,i)=>{if(l.type!=='symbol')at=i+1});return L[at]?L[at].id:undefined}catch(e){return undefined}}
   function applyBaseStyle(n){
     const want=trafficOn?STYLE_GOOGLE:(usedRaster?STYLE_RASTER:(n?STYLE_NIGHT:STYLE_DAY));
@@ -618,7 +645,7 @@
     });
     locate(true);
   });
-  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();if(typeof syncLabels==='function')syncLabels()}});
+  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();boostRoads();if(typeof syncLabels==='function')syncLabels()}});
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
     if(!usedRaster&&/openfreemap\.org\/styles\//.test(String(er.url||er.message||''))){
@@ -1122,10 +1149,10 @@
     try{
       ['alts','route','done'].forEach(n=>{if(!map.getSource(n))map.addSource(n,{type:'geojson',data:FC([])})});
       const B=firstSymbolId();
-      if(!map.getLayer('alts'))map.addLayer({id:'alts',type:'line',source:'alts',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#8a8d96','line-width':6,'line-opacity':.85}},B);
-      if(!map.getLayer('rcase'))map.addLayer({id:'rcase',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':11}},B);
-      if(!map.getLayer('route'))map.addLayer({id:'route',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#4a86ff','line-width':7}},B);
-      if(!map.getLayer('done'))map.addLayer({id:'done',type:'line',source:'done',layout:{'line-cap':'round'},paint:{'line-color':'#9bb7f0','line-width':7,'line-opacity':.6}},B);
+      if(!map.getLayer('alts'))map.addLayer({id:'alts',type:'line',source:'alts',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#8a8d96','line-width':['interpolate',['exponential',1.4],['zoom'],10,3,14,6,18,12],'line-opacity':.85}},B);
+      if(!map.getLayer('rcase'))map.addLayer({id:'rcase',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':['interpolate',['exponential',1.4],['zoom'],10,5,14,11,18,20]}},B);
+      if(!map.getLayer('route'))map.addLayer({id:'route',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#4a86ff','line-width':['interpolate',['exponential',1.4],['zoom'],10,3,14,7,18,14]}},B);
+      if(!map.getLayer('done'))map.addLayer({id:'done',type:'line',source:'done',layout:{'line-cap':'round'},paint:{'line-color':'#9bb7f0','line-width':['interpolate',['exponential',1.4],['zoom'],10,3,14,7,18,14],'line-opacity':.6}},B);
     }catch(e){console.warn('ensureRouteLayers',e)}
   }
   function drawRoutes(){
