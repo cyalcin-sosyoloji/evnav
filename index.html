@@ -596,7 +596,7 @@
     return next;
   }
   /* Liberty yol katmanlarını kalınlaştır (yalnız görsel; rota geometrisi değişmez) */
-  const ROAD_K=1.5,roadCache={};
+  const ROAD_K=1.8,roadCache={};
   function scaleW(e,k){
     if(typeof e==='number')return +(e*k).toFixed(3);
     if(!Array.isArray(e))return e;
