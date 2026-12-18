@@ -893,10 +893,7 @@
     }
     function ask(){
       const t=get();ready=true;if(!t)return;
-      const ago=Math.max(1,Math.round((Date.now()-t.ts)/6e4));
-      box.innerHTML=`<b>Yarım kalan rota</b><span>${esc(t.n||'Seçilen nokta')}${t.v?' · durak: '+esc(t.v.name||''):''} <small>(${ago<60?ago+' dk':Math.round(ago/60)+' sa'} önce)</small></span><div><button data-r="go">Devam et</button><button data-r="no">Vazgeç</button></div>`;
-      box.hidden=false;
-      box.onclick=ev=>{const b=ev.target.closest('[data-r]');if(!b)return;if(b.dataset.r=='go')go(t);else{box.hidden=true;try{localStorage.removeItem(K)}catch(e){}}};
+      go(t);
     }
     setTimeout(ask,2500);
   })();
