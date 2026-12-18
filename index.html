@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="manifest" href='data:application/manifest+json,{%22name%22:%22EV Navigasyon%22,%22start_url%22:%22.%22,%22display%22:%22fullscreen%22,%22orientation%22:%22landscape%22}'>
+  <meta name="mobile-web-app-capable" content="yes">
   <title>EV Navigasyon - Kesintisiz Şarj Veritabanı</title>
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
   <style>
@@ -5376,10 +5378,13 @@
     speechSynthesis.speak(u)}
   /* Tam ekran: dokunuş BİTİNCE (click) istenmeli; başarılı olana kadar her tıklamada dener */
   (function(){let fails=0;
+    /* yatay modda başlat: Chrome/Android'de tam ekranla birlikte kilitlenir; PWA'da manifest zaten yatay */
+    function lockL(){try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}
+    lockL();
     function goFS(){if(document.fullscreenElement||document.webkitFullscreenElement)return;
       const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;
       if(!rf)return;
-      try{const r=rf.call(d,{navigationUI:'hide'});r&&r.catch&&r.catch(()=>{})}catch(e){}}
+      try{const r=rf.call(d,{navigationUI:'hide'});r&&r.then&&r.then(lockL).catch(()=>{})}catch(e){}}
     addEventListener('click',goFS,true);addEventListener('touchend',goFS,true);
     document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement){removeEventListener('click',goFS,true);removeEventListener('touchend',goFS,true)}});
   })();
