@@ -5376,6 +5376,12 @@
     u.onend=fin;u.onerror=fin;
     try{speechSynthesis.resume()}catch(e){}
     speechSynthesis.speak(u)}
+  /* açık alt kart (sx): son dokunuştan 4 sn sonra kendiliğinden kapanır (yatay + dikey) */
+  (function(){let t=0;const b=document.body;
+    function arm(){clearTimeout(t);if(b.classList.contains('sx'))t=setTimeout(()=>b.classList.remove('sx'),4000)}
+    new MutationObserver(arm).observe(b,{attributes:true,attributeFilter:['class']});
+    ['pointerdown','pointerup','touchstart','touchend','wheel','scroll'].forEach(ev=>addEventListener(ev,arm,{capture:true,passive:true}));
+  })();
   /* Tam ekran: dokunuş BİTİNCE (click) istenmeli; başarılı olana kadar her tıklamada dener */
   (function(){let fails=0;
     /* yatay modda başlat: Chrome/Android'de tam ekranla birlikte kilitlenir; PWA'da manifest zaten yatay */
