@@ -197,7 +197,7 @@
       body.nav.land #mt,body.nav.land #mn{display:none}
       body.nav.land #hud{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto;left:auto;right:183px;gap:12px;padding:8px 14px}
       body.nav.land #hud #sv{font-size:36px}body.nav.land #hud .hs small{font-size:10px}
-      body.nav.land #sl{width:58px;height:58px;font-size:21px;border-width:6px}
+      body.nav.land #sl{width:73px;height:73px;font-size:26px;border-width:8px}
       body.nav.land #sheet{max-height:none;overflow:visible;left:10px;right:auto;margin:0;width:min(46vw,480px);max-width:none;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
       body.nav.land #sheet .card>div:first-child{flex-wrap:wrap!important;gap:8px!important}
       body.nav.land #sheet #eta{font-size:21px!important;font-weight:800}
@@ -368,7 +368,7 @@
       body.nav #sheet .card>div:first-child #ast-ref.btn,body.nav #sheet#sheet .card>div:first-child [data-act=mult].btn{font-size:22px!important;line-height:1;padding-top:0!important;padding-bottom:0!important;height:44px}
     </style>
     <style>
-      body.nav.land #hud{zoom:.875;box-sizing:border-box;width:calc(122px/.875);left:auto;bottom:auto;right:calc(10px/.875);top:calc((16px + env(safe-area-inset-top,0px) + var(--mh,104px))/.875);justify-content:center;gap:8px;padding:8px}
+      body.nav.land #hud{zoom:.875;box-sizing:border-box;width:calc(140px/.875);left:auto;bottom:auto;right:calc(10px/.875);top:calc((16px + env(safe-area-inset-top,0px) + var(--mh,104px))/.875);justify-content:center;gap:8px;padding:8px}
       body.nav #sheet#sheet .card>div:first-child #ast-ref.btn{font-size:34px!important;line-height:1}
     </style>
     <style>
@@ -795,6 +795,39 @@
     new MutationObserver(()=>{if($('#sheet').childElementCount){close();btn.hidden=true}else btn.hidden=open}).observe($('#sheet'),{childList:true});
   })();
 
+  /* rota / navigasyon kartı: herhangi bir yerinden aşağı çek = indir, yukarı çek = aç */
+  (function(){
+    const sh=$('#sheet'),PEEK=56;let x0,y0=null,base=0,off=0,d=0,drag=false;
+    const set=(n,anim)=>{off=n;sh.style.transition=anim?'transform .3s cubic-bezier(.22,1,.36,1)':'none';sh.style.transform=n?'translate3d(0,'+n+'px,0)':''};
+    const nav=()=>document.body.classList.contains('nav');
+    const scrolled=t=>{for(;t&&t!==sh.parentNode;t=t.parentNode)if(t.scrollTop>0&&t.scrollHeight>t.clientHeight)return true;return false};
+    sh.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=e.touches.length>1?null:t.clientY;base=off;d=0;drag=false},{passive:true});
+    sh.addEventListener('touchmove',e=>{
+      if(y0===null)return;const t=e.touches[0],dx=t.clientX-x0;d=t.clientY-y0;
+      if(!drag){
+        if(Math.abs(dx)>Math.abs(d)){if(Math.abs(dx)>8)y0=null;return}
+        const down=d>0&&!scrolled(e.target)&&(!nav()||document.body.classList.contains('sx'));
+        const up=d<0&&(nav()?!document.body.classList.contains('sx'):base>0);
+        if(!down&&!up){if(Math.abs(d)>8)y0=null;return}
+        if(e.cancelable)e.preventDefault();
+        if(Math.abs(d)<8)return;
+        drag=true;
+      }
+      if(e.cancelable)e.preventDefault();
+      set(Math.max(0,base+d),false);
+    },{passive:false});
+    const end=()=>{
+      if(y0===null||!drag){y0=null;return}y0=null;drag=false;
+      if(nav()){set(0,true);if(Math.abs(d)>40)document.body.classList.toggle('sx',d<0);return}
+      const min=Math.max(0,sh.offsetHeight-PEEK);
+      set(d>50?min:d<-50?0:base,true);
+    };
+    sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end);
+    /* kart kapanınca veya navigasyona geçince konumu sıfırla */
+    new MutationObserver(()=>{if(!sh.querySelector('.pv'))set(0,false)}).observe(sh,{childList:true});
+    window.sheetReset=()=>set(0,false);
+  })();
+
   /* parmağı takip eden, hızına göre süzülen alt kart */
   function smoothSheet(el,onClose){
     let y=0,y0=0,py=0,y1=null,pt=0,v=0,drag=false,sc=null;
@@ -1176,6 +1209,7 @@
   async function plan(o){
     try{
       toast('Rota hesaplanıyor…');
+      window.sheetReset&&window.sheetReset();
       S.start=o;S.viaName=null;S.activeViaStation=null;S.viaReached=false;
       S.routes=await getRoutes([o,S.dest],true);
       S.sel=0;
