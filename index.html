@@ -1028,6 +1028,9 @@
     }
     const bodyObj={locations:locs.map(p=>({lon:p[0],lat:p[1],type:'break'})),costing:'auto',directions_options:{language:'tr-TR',units:'kilometers'},alternates:locs.length==2?2:0};
     const many=!!multi&&locs.length==2;
+    /* başlangıç araç konumuysa ve yön tazeyse: rota gidiş yönünde başlasın */
+    const hd=S.hdg&&Date.now()-S.hdg.t<10000&&Math.hypot((locs[0][0]-S.hdg.p[0])*.77,locs[0][1]-S.hdg.p[1])*111195<50?S.hdg.h:null;
+    if(hd!=null)Object.assign(bodyObj.locations[0],{heading:hd,heading_tolerance:60});
 
     /* tek bir Valhalla isteği: önce yerel köprü, sonra web */
     const valhalla=async(bo)=>{
@@ -1076,7 +1079,7 @@
     // Fallback: OSRM Routing Engine (Project OSRM)
     try {
       const locStr = locs.map(p=>p[0]+','+p[1]).join(';');
-      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${locStr}?overview=full&geometries=geojson&steps=true`;
+      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${locStr}?overview=full&geometries=geojson&steps=true`+(hd!=null?'&bearings='+hd+',60'+';'.repeat(locs.length-1):'');
       let rawOsrm = "";
       if(window.AndroidBridge && typeof window.AndroidBridge.fetchUrl==='function'){
         rawOsrm = window.AndroidBridge.fetchUrl(osrmUrl);
@@ -5477,6 +5480,8 @@
     carEl.firstChild.style.transform='scale('+Math.max(.5,Math.min(.9,.5+.1*(map.getZoom()-15))).toFixed(2)+')'; // araç zoom'a göre küçülür
   }
   function onPos(p,spd,head){
+    /* hareket halindeyken son gidiş yönünü sakla (rota isteği için) */
+    if(!S.sim&&spd>8&&head!=null&&isFinite(head))S.hdg={h:Math.round(head)%360,p,t:Date.now()};
     const r=cur(),nt=performance.now();
     if(S.rt!==r){S.rt=r;S.da=null;S.vm=0;S.ta=0;S.idx=0;S.snap=true}
     /* Segment bazlı eşleştirme: seyrek rota noktalarında ve U dönüşünde yan bacağa (dönüş yoluna) atlamayı önler.
