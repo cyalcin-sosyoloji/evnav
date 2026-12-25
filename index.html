@@ -613,6 +613,21 @@ body.nav.land #sheet #via-box{zoom:.55}
     else if(h==='match'){for(let i=3;i<o.length-1;i+=2)o[i]=scaleW(o[i],k);o[o.length-1]=scaleW(o[o.length-1],k)}
     return o;
   }
+  /* Yol adı tekrarını seyrelt; sürüşte yol numarası kutularını gizle */
+  function roadLabels(){
+    try{
+      if(!map.isStyleLoaded())return;
+      (map.getStyle().layers||[]).forEach(l=>{
+        if(l.type!=='symbol'||l['source-layer']==null)return;
+        if(/shield/.test(l.id)){
+          const o=S.nav?0:1;
+          ['icon-opacity','text-opacity'].forEach(k=>{const c=map.getPaintProperty(l.id,k);if((c==null?1:c)!==o)map.setPaintProperty(l.id,k,o)});
+        }else if(l['source-layer']==='transportation_name'&&map.getLayoutProperty(l.id,'symbol-spacing')!==900)
+          map.setLayoutProperty(l.id,'symbol-spacing',900);
+      });
+    }catch(e){}
+  }
+  setInterval(roadLabels,1000);
   function boostRoads(){
     try{
       if(usedRaster||trafficOn)return;
@@ -651,7 +666,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     });
     locate(true);
   });
-  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();boostRoads();if(typeof syncLabels==='function')syncLabels()}});
+  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();boostRoads();roadLabels();if(typeof syncLabels==='function')syncLabels()}});
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
     if(!usedRaster&&/openfreemap\.org\/styles\//.test(String(er.url||er.message||''))){
