@@ -78,7 +78,7 @@
     .ev{width:26px;height:26px;border-radius:50%;background:var(--ok);color:#06210f;display:grid;place-items:center;font-size:14px;border:2px solid #fff;cursor:pointer}
     .ev.astor{width:36px;height:20px;border-radius:6px;background:var(--ast);color:#fff;font-weight:700;font-size:10px;display:grid;place-items:center;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 8px #ff7a0066}
     .ev.trugo{width:42px;height:20px;border-radius:6px;background:#1e88e5;color:#fff;font-weight:700;font-size:10px;display:grid;place-items:center;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 8px #1e88e566}
-    .car{width:30px;height:68px;filter:drop-shadow(0 2px 4px #000a)}.car svg{display:block;width:100%;height:100%;transform-origin:50% 50%}
+    .car{width:40px;height:92px;filter:drop-shadow(0 2px 4px #000a)}.car svg{display:block;width:100%;height:100%;transform-origin:50% 50%}
     #imp{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50;padding:14px}
     #toast{position:fixed;left:50%;top:90px;transform:translateX(-50%);background:#000c;color:#fff;padding:9px 14px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90%;text-align:center}
     #toast.on{opacity:1}
@@ -613,6 +613,26 @@ body.nav.land #sheet #via-box{zoom:.55}
     else if(h==='match'){for(let i=3;i<o.length-1;i+=2)o[i]=scaleW(o[i],k);o[o.length-1]=scaleW(o[o.length-1],k)}
     return o;
   }
+  /* ---- iGO tarzı görünüm ---- */
+  function igoLook(){
+    if(usedRaster||trafficOn)return;
+    const set=(id,k,v)=>{try{if(JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)}catch(e){}};
+    if(map.getMaxPitch()<70)map.setMaxPitch(70);
+    (map.getStyle().layers||[]).forEach(l=>{
+      const id=l.id,src=l['source-layer'];
+      if(l.source==='route'&&l.type==='line'){if(!/cas|out|bg/i.test(id))set(id,'line-color','#2f8bff');return}
+      if(l.type==='fill-extrusion'){set(id,'fill-extrusion-color',isNight?'#3a4558':'#e3d6bd');set(id,'fill-extrusion-opacity',.92);return}
+      if(isNight)return;
+      if(l.type==='background')set(id,'background-color','#e9e6d3');
+      else if(l.type==='fill'&&src==='water')set(id,'fill-color','#74b4ea');
+      else if(l.type==='fill'&&/park|wood|grass/.test(id))set(id,'fill-color','#b5d68c');
+      else if(l.type==='line'&&src==='transportation'&&/^(road|bridge)_/.test(id)&&!/rail|path|pedestrian/.test(id)){
+        const c=/casing/.test(id);
+        set(id,'line-color',/motorway/.test(id)?(c?'#a34a12':'#ff9d2e'):/trunk|primary/.test(id)?(c?'#a8791a':'#ffd23f'):(c?'#7d848d':'#ffffff'));
+      }
+    });
+    try{map.setSky&&map.setSky(isNight?{'sky-color':'#0b1630','horizon-color':'#27344f'}:{'sky-color':'#6fb4ee','horizon-color':'#dcefff'})}catch(e){}
+  }
   /* Yol adı tekrarını seyrelt; sürüşte yol numarası kutularını gizle */
   function roadLabels(){
     try{
@@ -650,7 +670,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     if(want===curStyle)return;
     curStyle=want;map.setStyle(want,{transformStyle:keepCustom});
   }
-  const carEl=document.createElement('div');carEl.className='car';carEl.innerHTML='<svg viewBox="0 0 48 110" xmlns="http://www.w3.org/2000/svg"><g fill="#111" stroke="#fff" stroke-width="1"><rect x="1.500" y="18" width="7" height="17" rx="3"/><rect x="39.500" y="18" width="7" height="17" rx="3"/><rect x="1.500" y="76" width="7" height="17" rx="3"/><rect x="39.500" y="76" width="7" height="17" rx="3"/></g><path d="M5 22Q5 3 24 3Q43 3 43 22V98Q43 107 34 107H14Q5 107 5 98Z" fill="#e6e9ee" stroke="#1b1c20" stroke-width="2"/><path d="M13 12Q24 8 35 12M14 18Q24 15 34 18" fill="none" stroke="#b7bcc5" stroke-width="1.500"/><path d="M11 37Q24 31 37 37L39.500 52H8.500Z" fill="#1b1c20"/><rect x="11" y="53" width="26" height="31" rx="4" fill="#cfd4db"/><path d="M11.500 55V82M36.500 55V82" stroke="#7d838d" stroke-width="2"/><path d="M9.500 86H38.500L36 96Q24 99 12 96Z" fill="#1b1c20"/><rect x="9" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="29" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="10" y="102" width="28" height="2.500" rx="1.200" fill="#ff4d4d"/><ellipse cx="3" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><ellipse cx="45" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><path d="M20 14h8" stroke="#ffd21f" stroke-width="2" stroke-linecap="round"/></svg>';
+  const carEl=document.createElement('div');carEl.className='car';carEl.innerHTML='<svg viewBox="0 0 48 110" xmlns="http://www.w3.org/2000/svg"><g fill="#111" stroke="#fff" stroke-width="1"><rect x="1.500" y="18" width="7" height="17" rx="3"/><rect x="39.500" y="18" width="7" height="17" rx="3"/><rect x="1.500" y="76" width="7" height="17" rx="3"/><rect x="39.500" y="76" width="7" height="17" rx="3"/></g><path d="M5 22Q5 3 24 3Q43 3 43 22V98Q43 107 34 107H14Q5 107 5 98Z" fill="#e6e9ee" stroke="#1b1c20" stroke-width="2"/><path d="M13 12Q24 8 35 12M14 18Q24 15 34 18" fill="none" stroke="#b7bcc5" stroke-width="1.500"/><path d="M11 37Q24 31 37 37L39.500 52H8.500Z" fill="#1b1c20"/><rect x="11" y="53" width="26" height="31" rx="4" fill="#cfd4db"/><path d="M11.500 55V82M36.500 55V82" stroke="#7d838d" stroke-width="2"/><path d="M9.500 86H38.500L36 96Q24 99 12 96Z" fill="#1b1c20"/><rect x="9" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="29" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="10" y="102" width="28" height="2.500" rx="1.200" fill="#ff4d4d"/><ellipse cx="3" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><ellipse cx="45" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><path d="M20 14h8" stroke="#ffd21f" stroke-width="2" stroke-linecap="round"/><g><rect x="11" y="53" width="26" height="31" rx="4" fill="#111"/><text x="24" y="74" font-family="system-ui,sans-serif" font-weight="900" font-size="16" text-anchor="middle" fill="#ffd21f">CY</text></g></svg>';
   const car=new maplibregl.Marker({element:carEl,rotationAlignment:'map',pitchAlignment:'viewport'});
   let isNight;
   function setTheme(n){isNight=n;document.body.classList.toggle('light',!n);$('#tb').innerHTML=n?IC.sun:IC.moon;applyBaseStyle(n)}
@@ -666,7 +686,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     });
     locate(true);
   });
-  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();boostRoads();roadLabels();if(typeof syncLabels==='function')syncLabels()}});
+  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();boostRoads();roadLabels();igoLook();if(typeof syncLabels==='function')syncLabels()}});
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
     if(!usedRaster&&/openfreemap\.org\/styles\//.test(String(er.url||er.message||''))){
@@ -786,7 +806,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     async function prices(){
       const l=(S.trugo||[]).filter(c=>free(c).length&&!price(c)).sort((a,b)=>hav(me,[a.lon,a.lat])-hav(me,[b.lon,b.lat])).slice(0,5);
       for(const c of l){try{const j=await netCall('trugo_detail',{id:c.rid},20000),root=j.data||j.result||j;
-        const p=_deepNum(root,/price|tariff|unitprice|perkwh/i),cons=_deepConns(root,0);if(p)c.price=p;if(cons.length){c.connectors=cons;c.live=true}draw()}catch(e){}}
+        const p=_deepNum(root,/price|tariff|unitprice|perkwh/i),cons=_deepConns(root,0);if(p)c.price=p;if(cons.length){c.connectors=cons;c.live=true;c.liveAt=Date.now()}draw()}catch(e){}}
     }
     btn.addEventListener('click',async()=>{
       open=true;window.NEAR_OPEN=true;road.clear();roadErr=false;box.hidden=false;box.snap(0,true);btn.hidden=true;box.innerHTML='<span class="mu">Konum alınıyor…</span>';
@@ -899,6 +919,19 @@ body.nav.land #sheet #via-box{zoom:.55}
         ${cs.map((x,i)=>{const [t,k]=state(x),p=tl(x.price)||tl(c.price);return `<div class="sdc ${k}"><span class="sdk">${kind(x)}</span><span><b>Soket ${i+1}</b><small><em>${t}</em>${sure&&x.power?' · '+esc(String(x.power))+' kW':''}</small></span><span class="sdp">${p?`<b>${p}</b><small>1 kWh ücreti</small>`:'<small>Fiyat yok</small>'}</span></div>`}).join('')}</div>`;
       el.querySelector('.sdb').scrollTop=top;
     }
+    /* Rota üzerindeki Trugo istasyonlarının canlı detayını sırayla çek (rozet için) */
+    let badgeBusy=false;
+    setInterval(async()=>{
+      if(badgeBusy||document.hidden)return;
+      const p=S.pos||S.me,now=Date.now();
+      const l=S.mk.map(m=>m.getElement()._c).filter(c=>c&&c.isTrugo&&now-(c.liveTry||0)>12e4);
+      if(p)l.sort((a,b)=>hav(p,[a.lon,a.lat])-hav(p,[b.lon,b.lat]));
+      const c=l[0];if(!c)return;
+      badgeBusy=true;c.liveTry=now;
+      try{const j=await netCall('trugo_detail',{id:c.rid},20000),root=j.data||j.result||j,cons=_deepConns(root,0);
+        if(!j.error&&cons.length){c.connectors=cons;c.live=true;c.liveAt=Date.now()}}catch(e){}
+      badgeBusy=false;
+    },3000);
     window.openStation=async c=>{
       cur1=c;dist='';let live=false;el.hidden=false;el.innerHTML='';draw(c,false);el.snap(peek(),true);
       const me=S.me;
@@ -907,7 +940,7 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(c.isTrugo)try{
         const j=await netCall('trugo_detail',{id:c.rid},30000),root=j.data||j.result||j,cons=_deepConns(root,0);
         if(j.error||!cons.length)return;
-        c.connectors=cons;c.live=true;c.price=_deepNum(root,/price|tariff|unitprice|perkwh/i)||c.price;live=true;if(cur1===c)draw(c,true);
+        c.connectors=cons;c.live=true;c.liveAt=Date.now();c.price=_deepNum(root,/price|tariff|unitprice|perkwh/i)||c.price;live=true;if(cur1===c)draw(c,true);
       }catch(e){}
     };
     el.addEventListener('click',async ev=>{
@@ -5209,6 +5242,7 @@ body.nav.land #sheet #via-box{zoom:.55}
         ev.stopPropagation();
         new maplibregl.Popup({offset:16}).setLngLat([c.lon,c.lat]).setHTML(`<b>${cardTitle(c)}</b> ${ast?'<br><b style="color:#ff7a00;">⚡ Resmi Astor Şarj (Sağda)</b>':''}${tru?'<br><b style="color:#1e88e5;">⚡ Trugo Şarj (Sağda)</b><div class="trd" data-trid="'+esc(String(c.rid||c.id))+'" style="font-size:11px;color:#888">Canlı detay yükleniyor…</div>':''}<br>${getFullSocketDetail(c)}<br><div style="display:flex;gap:6px;margin-top:6px;"><button class="${ast?'astor-pbtn':(tru?'trugo-pbtn':'')}" style="flex:1;" data-act="via" data-id="${c.id}">Durak ekle</button><button class="btn" style="flex:1;font-size:12px;" data-act="goto-st" data-id="${c.id}">Hedef Yap</button></div>`).addTo(map);
       };
+      el._c=c;
       S.mk.push(new maplibregl.Marker({element:el}).setLngLat([c.lon,c.lat]).addTo(map))
     });
   }
@@ -5222,6 +5256,20 @@ body.nav.land #sheet #via-box{zoom:.55}
     if(/busy|occup|reserv|charging|dolu|kullan|meşgul|prepar|finish|şarj ediliyor|şarj oluyor/.test(st))return 'busy';
     return 'available';
   }
+  /* İstasyon etiketinde boş/toplam: yalnızca canlı ve doğrulanmış veride */
+  function socketBadge(c){
+    const cs=c.connectors||[],live=!c.staleSockets&&((c.isTrugo&&c.live&&Date.now()-(c.liveAt||0)<6e5)||(c.isAstor&&AS.live));
+    if(!live||!cs.length||cs.some(x=>x.guess||(stState(x)==='available'&&!/avail|müsait|musait|boş|bos|free|idle|ready/i.test(String(x.status||'')))))return '';
+    const free=cs.filter(x=>stState(x)==='available').length;
+    return free+'/'+Math.max(cs[0].tot||cs.length,free);
+  }
+  setInterval(()=>S.mk.forEach(m=>{
+    const el=m.getElement(),c=el._c;if(!c)return;
+    const t=socketBadge(c);let b=el.querySelector('.sb');
+    if(!t){if(b)b.remove();return}
+    if(!b){b=document.createElement('span');b.className='sb';b.style.cssText='position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;padding:0 4px;border-radius:6px;background:#fff;color:#111;font:700 11px/15px system-ui;text-align:center';el.append(b)}
+    if(b.textContent!==t)b.textContent=t;
+  }),2000);
   function getCompactSocketSummary(c){
     if(!c.connectors || !c.connectors.length) return '<span class="mu">Durum bilinmiyor</span>';
     let available=0,busy=0,broken=0,power=0;
@@ -5541,7 +5589,7 @@ function viaHTML(r,viaRem){
     S.dh=S.dh==null?hd:_la(S.dh,hd,_ex(dt,180));
     car.setLngLat(p).setRotation(S.dh);
     if(S.follow){
-      const tp=S.tz>16.5?60:52;
+      const tp=S.tz>16.5?67:60;
       S.cb=_la(S.cb==null?S.dh:S.cb,S.dh,_ex(dt,450));S.z+=(S.tz-S.z)*_ex(dt,700);S.pt+=(tp-S.pt)*_ex(dt,700);
       map.jumpTo({center:p,bearing:S.cb,pitch:S.pt,zoom:S.z,padding:S.pad});
     }
@@ -5792,11 +5840,11 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
         const conns=[];
         const dcCount=dcAvail!=null?dcAvail:(total!=null?Math.max(0,total-(acAvail||0)):0);
         const acCount=acAvail!=null?acAvail:0;
-        for(let i=0;i<dcCount;i++)conns.push({power:180,status:'Available',type:'DC'});
-        for(let i=0;i<acCount;i++)conns.push({power:22,status:'Available',type:'AC'});
+        for(let i=0;i<dcCount;i++)conns.push({power:180,status:'Available',type:'DC',tot:total});
+        for(let i=0;i<acCount;i++)conns.push({power:22,status:'Available',type:'AC',tot:total});
         for(let i=0;i<errDev;i++)conns.push({power:180,status:'Faulted',type:'DC'});
         if(!conns.length&&total!=null&&total>0){
-          for(let i=0;i<total;i++)conns.push({power:180,status:'Available',type:'DC'});
+          for(let i=0;i<total;i++)conns.push((dcAvail!=null||acAvail!=null)?{power:180,status:'Busy',type:'DC',tot:total}:{power:180,status:'Available',type:'DC',guess:true});
         }
         if(conns.length)cs=conns;
       }
