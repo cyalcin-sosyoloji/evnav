@@ -924,7 +924,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     setInterval(async()=>{
       if(badgeBusy||document.hidden)return;
       const p=S.pos||S.me,now=Date.now();
-      const l=S.mk.map(m=>m.getElement()._c).filter(c=>c&&c.isTrugo&&now-(c.liveTry||0)>12e4);
+      const l=S.mk.map(m=>m.getElement()._c).concat(S.freeList||[]).filter(c=>c&&c.isTrugo&&now-(c.liveTry||0)>12e4);
       if(p)l.sort((a,b)=>hav(p,[a.lon,a.lat])-hav(p,[b.lon,b.lat]));
       const c=l[0];if(!c)return;
       badgeBusy=true;c.liveTry=now;
@@ -5276,6 +5276,51 @@ body.nav.land #sheet #via-box{zoom:.55}
     if(!b){b=document.createElement('span');b.className='sb';b.style.cssText='position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;padding:0 4px;border-radius:6px;background:#fff;color:#111;font:700 11px/15px system-ui;text-align:center';el.append(b)}
     if(b.textContent!==t)b.textContent=t;
   }),2000);
+  /* ---- Serbest sürüş (rota yokken) ---- */
+  const F={on:false,last:null,h:0,move:0,drag:0,t:0,road:'',lim:null,box:null};
+  map.on('dragstart',e=>{if(e.originalEvent)F.drag=Date.now()});
+  function freeStop(){
+    if(!F.on)return;F.on=false;F.box.hidden=true;S.freeList=[];
+    if(!S.nav){car.remove();map.easeTo({pitch:0,bearing:0,duration:800})}
+  }
+  async function freeInfo(p){
+    try{const j=await(await tfetch('https://router.project-osrm.org/nearest/v1/driving/'+p[0]+','+p[1],{},6000)).json();
+      F.road=(j.waypoints&&j.waypoints[0].distance<=25&&j.waypoints[0].name)||''}catch(e){F.road=''}
+    try{const q='[out:json][timeout:5];way(around:18,'+p[1]+','+p[0]+')[highway][maxspeed];out tags;';
+      const j=await(await tfetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q),{},6000)).json();
+      const v=[...new Set(j.elements.map(e=>parseMaxspeed(e.tags.maxspeed)).filter(Boolean))];F.lim=v.length===1?v[0]:null}catch(e){F.lim=null}
+  }
+  function freeDraw(p,v){
+    if(!F.box){F.box=document.createElement('div');F.box.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:30;background:#14202eee;color:#fff;border-radius:14px;padding:8px;font:14px system-ui';document.body.append(F.box)}
+    const seen=new Set();
+    const near=[...(S.astor||[]),...(S.trugo||[])].filter(c=>!seen.has(c.id)&&seen.add(c.id))
+      .map(c=>({c,d:hav(p,[c.lon,c.lat])}))
+      .filter(x=>x.d<30000&&Math.abs(((brg(p,[x.c.lon,x.c.lat])-F.h+540)%360)-180)<60)
+      .sort((a,b)=>a.d-b.d).slice(0,3);
+    S.freeList=near.map(x=>x.c);
+    const over=F.lim&&v>F.lim+5;
+    F.box.innerHTML='<div style="display:flex;gap:12px;align-items:center"><b style="font-size:34px;color:'+(over?'#ff5252':'#fff')+'">'+Math.round(v)+'</b><small>km/sa</small><span style="width:34px;height:34px;border:4px solid #d32f2f;border-radius:50%;background:#fff;color:#111;font-weight:700;display:grid;place-items:center">'+(F.lim||'–')+'</span><b class="fr" style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></b></div><div class="fs" style="display:flex;gap:6px;margin-top:6px"></div>';
+    F.box.querySelector('.fr').textContent=F.road;
+    near.forEach(x=>{const b=document.createElement('button');b.style.cssText='flex:1;min-width:0;border:0;border-radius:8px;padding:6px;background:#253447;color:#fff';
+      b.textContent=(x.c.isTrugo?'Trugo':'Astor')+' · '+fmtD(x.d)+' '+socketBadge(x.c);b.onclick=()=>window.openStation&&window.openStation(x.c);F.box.querySelector('.fs').append(b)});
+    F.box.hidden=false;
+  }
+  navigator.geolocation&&navigator.geolocation.watchPosition(g=>{
+    const p=[g.coords.longitude,g.coords.latitude],now=Date.now();
+    if(S.nav||S.dest||S.routes.length){freeStop();F.last=null;return}
+    let v=(g.coords.speed||0)*3.6;
+    if(g.coords.speed==null&&F.last)v=hav(F.last.p,p)/Math.max(1,(now-F.last.t)/1000)*3.6;
+    if(F.last&&hav(F.last.p,p)>8)F.h=g.coords.heading!=null&&!isNaN(g.coords.heading)?g.coords.heading:brg(F.last.p,p);
+    if(!F.last||hav(F.last.p,p)>8)F.last={p,t:now};
+    if(v>15){F.move=now;F.on=true}
+    if(!F.on)return;
+    if(now-F.move>30000)return freeStop();
+    if(now-F.t>10000){F.t=now;freeInfo(p)}
+    car.setLngLat(p).setRotation(F.h).addTo(map);
+    if(now-F.drag>15000)map.easeTo({center:p,bearing:F.h,pitch:60,zoom:zoomForSpeed(v)-.8,offset:[0,innerHeight*.15],duration:900});
+    freeDraw(p,v);
+  },()=>{},{enableHighAccuracy:true});
+
   function getCompactSocketSummary(c){
     if(!c.connectors || !c.connectors.length) return '<span class="mu">Durum bilinmiyor</span>';
     let available=0,busy=0,broken=0,power=0;
