@@ -5275,7 +5275,23 @@ body.nav.land #sheet #via-box{zoom:.55}
      <div class="mu" style="margin-top:10px">Tahmini varış ${clock(eta)} · Rota üzerinde sağda <b style="color:var(--ast)">${astorCount} Astor Şarj</b> (toplam ${r.ch.length} şarj)</div>
      <div class="row"><button class="btn p" data-act="go">Yola çık</button><button class="btn" data-act="sim">Simüle et</button><button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:7px 9px;min-width:0;flex:none">⟳</button></div></div>`;
   }
-  function viaHTML(r,viaRem){
+  /* hedef bir şarj istasyonuysa, listedeki güncel kaydını bul (en yakın, 80 m içinde) */
+let DST={k:null,l:null,s:null};
+function destSt(){
+if(!S.dest)return null;
+const k=String(S.dest);
+if(DST.k!==k||DST.l!==S.stations){
+let best=null,bd=80;
+(S.stations||[]).forEach(x=>{const d=hav(S.dest,[x.lon,x.lat]);if(d<bd){bd=d;best=x}});
+DST={k,l:S.stations,s:best};
+}
+return DST.s;
+}
+function destHTML(r){
+const c=destSt(),rem=r.dist-r.cum[S.idx];
+return `<div class="vb-n">🏁 ${esc(S.name||c.name||'')}</div><div class="vb-r"><b>${fmtD(rem)}</b><span>${fmtT(r.time*(rem/r.dist))}</span></div><div class="vb-s">${getCompactSocketSummary(c)}</div>`;
+}
+function viaHTML(r,viaRem){
     const st=S.activeViaStation?getCompactSocketSummary(S.activeViaStation):'';
     return `<div class="vb-n">🛑 ${esc(S.viaName||'')}</div><div class="vb-r"><b>${fmtD(viaRem)}</b><span>${fmtT(r.time*(viaRem/r.dist))}</span></div><div class="vb-s">${st}</div>`;
   }
@@ -5292,8 +5308,8 @@ body.nav.land #sheet #via-box{zoom:.55}
          ${S.sim?`<button class="btn" data-act="mult" style="padding:6px 8px;font-size:11px;min-width:0;">${S.mult}×</button>`:''}<button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:6px 8px;font-size:11px;min-width:0;">⟳</button><button class="btn" data-act="end" id="endx" title="Bitir" aria-label="Bitir" style="padding:6px 8px;font-size:11px;min-width:0;">✕</button>
        </div>
      </div>
-     <div id="via-box" style="margin-top:8px;padding:8px 10px;background:var(--pn);border-radius:10px;font-size:12px;border-left:4px solid var(--ast);${hasVia?'':'display:none;'}">
-       ${hasVia?viaHTML(r,viaRem):''}
+     <div id="via-box" style="margin-top:8px;padding:8px 10px;background:var(--pn);border-radius:10px;font-size:12px;border-left:4px solid var(--ast);${hasVia||destSt()?'':'display:none;'}">
+       ${hasVia?viaHTML(r,viaRem):destSt()?destHTML(r):''}
      </div>
      <div class="chips" id="chs"></div></div>`;
     chList();
@@ -5568,13 +5584,14 @@ body.nav.land #sheet #via-box{zoom:.55}
     $('#rem')&&($('#rem').innerHTML='<small>'+fmtT(r.time*(rem/r.dist))+'</small> · '+fmtD(rem));
 
     const viaBox = $('#via-box');
-    if(viaBox && r.viaIndex && r.viaIndex > S.idx && S.viaName){
-      const viaRem = r.viaDist - r.cum[S.idx];
-      viaBox.style.display = 'block';
-      viaBox.innerHTML = viaHTML(r,viaRem);
-    }
+if(viaBox){
+const onVia = r.viaIndex && r.viaIndex > S.idx && S.viaName;
+const h = onVia ? viaHTML(r, r.viaDist - r.cum[S.idx]) : destSt() ? destHTML(r) : '';
+viaBox.style.display = h ? 'block' : 'none';
+if(h) viaBox.innerHTML = h;
+}
 
-    const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500,v*60),sd=S.said[m.idx]|0;
+const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500,v*60),sd=S.said[m.idx]|0;
     const mute=busy||(!S.sim&&(S.off>0||S.wrong>0));
     /* çıkış numarası söylendiyse ayrıca "kavşaktan çıkın" deme */
     const pm=r.mans[mi-1];
