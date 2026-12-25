@@ -1275,6 +1275,12 @@ body.nav.land #sheet #via-box{zoom:.55}
       toast(e.message||'Rota hesaplanamadı');
     }
   }
+  /* Konum bilinen bir araç yoluna 20 m'den yakın mı? */
+  async function roadCheck(p){
+    if(S.roadT&&Date.now()-S.roadT<4000)return;S.roadT=Date.now();
+    try{const j=await(await tfetch('https://router.project-osrm.org/nearest/v1/driving/'+p[0]+','+p[1],{},6000)).json();
+      S.road=j.waypoints&&j.waypoints[0].distance<=20?{p,t:Date.now()}:null}catch(e){}
+  }
   async function reroute(p,via){
     toast('Rota yeniden hesaplanıyor…');
     const rrId=S.rr=Date.now();
@@ -5620,15 +5626,24 @@ function viaHTML(r,viaRem){
     /* rotaya yakın ama sürekli ters yönde gidiliyorsa (rota dışı U dönüşü) yeniden hesapla */
     S.wrong=(wp&&bd<60)?(S.wrong|0)+1:0;
     const busy=S.rr&&Date.now()-S.rr<15000;
-    if(!S.sim&&!busy&&S.wrong>=4){S.wrong=0;S.off=0;S.pos=p;return reroute(p)}
-    S.off=bd>60?S.off+1:0;
-    if(!S.sim&&!busy&&S.off>=4&&S.arrived!==r){S.off=0;S.pos=p;return reroute(p)}
+    const off=bd>60?S.off+1:0,lost=!S.sim&&(off>=4||S.wrong>=4);
+    if(lost)roadCheck(p);
+    const onRoad=S.road&&Date.now()-S.road.t<8000&&hav(S.road.p,p)<60;
+    if(!S.sim&&!busy&&onRoad&&S.wrong>=4){S.road=null;S.wrong=0;S.off=0;S.pos=p;return reroute(p)}
+    S.off=off;
+    if(!S.sim&&!busy&&onRoad&&S.off>=4&&S.arrived!==r){S.road=null;S.off=0;S.pos=p;return reroute(p)}
     S.idx=b;S.pos=p;
     const snap=bd<40;
     if(snap){const ta=pg;if(S.da==null||!S.snap){S.da=ta;S.vm=0}else{const v=Math.max(0,Math.min(250,(ta-S.ta)/Math.max(.1,(nt-S.tf)/1000)));S.vm+=(v-S.vm)*.5}S.ta=ta}
     else{S.free=p;S.dp=S.dp||p;S.gh=(head==null||isNaN(head))?(S.dh==null?0:S.dh):head;if(S.da==null)S.da=0}
     S.snap=snap;S.tf=nt;
 
+    if(lost&&S.arrived!==r){
+      if(S.lost!==r){S.lost=r;speechSynthesis&&speechSynthesis.cancel();toast('Rota dışı: yola çıkınca yeni rota çizilecek')}
+      $('#md').textContent='Rota dışı';$('#mt').textContent='Yola çıkınca yeni rota';$('#mn').textContent='';$('#mi').innerHTML='';S.jvK=null;
+      return;
+    }
+    S.lost=null;
     if(r.viaIndex>0 && S.viaName && S.idx >= r.viaIndex && !S.viaReached){
       S.viaReached = true;
       toast('Ara durağa (şarj noktasına) ulaşıldı!');
