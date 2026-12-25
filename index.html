@@ -5553,7 +5553,7 @@ function viaHTML(r,viaRem){
     else if(navigator.geolocation){watchId=navigator.geolocation.watchPosition(p=>onPos([p.coords.longitude,p.coords.latitude],(p.coords.speed||0)*3.6,p.coords.heading),()=>toast('Konum izni gerekli'),{enableHighAccuracy:true,maximumAge:0})}
   }
   function stopNav(msg){
-    S.nav=false;clearTimeout(resumeT);clearInterval(timer);if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;
+    S.nav=false;S.arrived=null;clearTimeout(resumeT);clearInterval(timer);if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;
     try{lock&&lock.release()}catch{};cancelAnimationFrame(raf);car.remove();setNavUI(false);speechSynthesis&&speechSynthesis.cancel();
     if(msg){toast(msg);say(msg);clearAll()}else{renderPreview();fit()}
   }
@@ -5622,7 +5622,7 @@ function viaHTML(r,viaRem){
     const busy=S.rr&&Date.now()-S.rr<15000;
     if(!S.sim&&!busy&&S.wrong>=4){S.wrong=0;S.off=0;S.pos=p;return reroute(p)}
     S.off=bd>60?S.off+1:0;
-    if(!S.sim&&!busy&&S.off>=4){S.off=0;S.pos=p;return reroute(p)}
+    if(!S.sim&&!busy&&S.off>=4&&S.arrived!==r){S.off=0;S.pos=p;return reroute(p)}
     S.idx=b;S.pos=p;
     const snap=bd<40;
     if(snap){const ta=pg;if(S.da==null||!S.snap){S.da=ta;S.vm=0}else{const v=Math.max(0,Math.min(250,(ta-S.ta)/Math.max(.1,(nt-S.tf)/1000)));S.vm+=(v-S.vm)*.5}S.ta=ta}
@@ -5636,7 +5636,12 @@ function viaHTML(r,viaRem){
     }
 
     const mi=r.mans.findIndex(m=>m.idx>b),m=r.mans[mi];
-    if(!m||(mi==r.mans.length-1&&r.cum[m.idx]-pg<25))return stopNav('Varış noktasına ulaştınız');
+    if(!m||(mi==r.mans.length-1&&r.cum[m.idx]-pg<25)){
+      /* varışta navigasyon açık kalır; kullanıcı kapatır */
+      if(S.arrived!==r){S.arrived=r;toast('Varış noktasına ulaştınız');say('Varış noktasına ulaştınız')}
+      $('#md').textContent='Vardınız';$('#mt').textContent='Bitirmek için kapatın';$('#mn').textContent='';
+      return;
+    }
     const dm=r.cum[m.idx]-pg;
     $('#md').textContent=fmtD(dm);$('#mt').textContent=m.instruction;
     const nx=r.mans[mi+1];$('#mn').textContent=nx?'Sonra: '+nx.instruction:'';
