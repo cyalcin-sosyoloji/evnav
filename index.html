@@ -5330,7 +5330,7 @@ body.nav.land #sheet #via-box{zoom:.55}
   }
   navigator.geolocation&&navigator.geolocation.watchPosition(g=>{
     const p=[g.coords.longitude,g.coords.latitude],now=Date.now();
-    if(S.nav||S.dest||S.routes.length){freeStop();F.last=null;return}
+    if(S.nav||S.routes.length){freeStop();F.last=null;return}
     let v=(g.coords.speed||0)*3.6;
     if(g.coords.speed==null&&F.last)v=hav(F.last.p,p)/Math.max(1,(now-F.last.t)/1000)*3.6;
     if(F.last&&hav(F.last.p,p)>8)F.h=g.coords.heading!=null&&!isNaN(g.coords.heading)?g.coords.heading:brg(F.last.p,p);
@@ -5631,7 +5631,7 @@ function viaHTML(r,viaRem){
     try{lock&&lock.release()}catch{};cancelAnimationFrame(raf);car.remove();setNavUI(false);speechSynthesis&&speechSynthesis.cancel();
     if(msg){toast(msg);say(msg);clearAll()}else{renderPreview();fit()}
   }
-  function clearAll(){S.routes=[];S.mk.forEach(m=>m.remove());S.mk=[];['route','alts','done'].forEach(s=>map.getSource(s).setData(FC([])));$('#sheet').innerHTML='';$('#q').value='';map.easeTo({pitch:0,bearing:0,duration:600});
+  function clearAll(){S.dest=null;S.routes=[];S.mk.forEach(m=>m.remove());S.mk=[];['route','alts','done'].forEach(s=>map.getSource(s).setData(FC([])));$('#sheet').innerHTML='';$('#q').value='';map.easeTo({pitch:0,bearing:0,duration:600});
     /* rota bitince boştaki haritada tüm istasyonları geri göster */
     S.osm=[];S.activeViaStation=null;S.viaName=null;
     if(!S.astor||!S.astor.length)S.astor=cachedAstor();
