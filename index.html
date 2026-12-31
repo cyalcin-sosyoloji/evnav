@@ -6382,18 +6382,18 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
   }
 
   /* developer.tomtom.com'dan alınan, Traffic API yetkili anahtarınız (yalnız kişisel kullanım) */
-  const TOMTOM_TILE_KEY='eMfQvwIOIRS6eNpSOQYheGO53HB6XN6z';
-  /* canlı trafik: vektör haritanın üstüne şeffaf TomTom akış karoları (route/done üstünde, istasyon ve radarların altında) */
+  const TOMTOM_TILE_KEY='';
+  /* canlı trafik: vektör haritanın üstüne şeffaf TomTom akış karoları (rota çizgilerinin, istasyon ve radarların altında) */
   function syncTrafficOverlay(){
     try{
       const id='traffic-layer',has=map.getLayer(id);
       if(!trafficOn){if(has)map.removeLayer(id);return}
       if(!map.getSource('traffic'))map.addSource('traffic',{type:'raster',tiles:['https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=256&key='+encodeURIComponent(TOMTOM_TILE_KEY)],tileSize:256,minzoom:10,maxzoom:18,attribution:'© TomTom'});
-      const before=['net-stations-layer','radars'].find(l=>map.getLayer(l));
+      const before=['alts','rcase','route','done','net-stations-layer','radars'].find(l=>map.getLayer(l));
       if(!has){map.addLayer({id,type:'raster',source:'traffic',paint:{'raster-opacity':.9}},before);return}
       /* yalnızca sıra bozulduysa taşı (her taşıma yeni styledata üretir) */
       const o=map.getStyle().layers.map(l=>l.id),i=o.indexOf(id);
-      if(i<o.indexOf('route')||i<o.indexOf('done')||(before&&i>o.indexOf(before)))map.moveLayer(id,before);
+      if(before&&i>o.indexOf(before))map.moveLayer(id,before);
     }catch(e){console.warn('syncTrafficOverlay',e)}
   }
   let trafficOn=false;
