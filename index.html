@@ -588,8 +588,8 @@ body.nav.land #sheet #via-box{zoom:.55}
   let usedRaster=false,curStyle=night0?STYLE_NIGHT:STYLE_DAY;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:curStyle});
   /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik) yeni stile taşır */
-  const KEEP_SRC=['trail','alts','route','done','radars','net-stations','google-traffic'];
-  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','google-traffic-layer'];
+  const KEEP_SRC=['trail','alts','route','done','radars','net-stations','traffic'];
+  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','traffic-layer'];
   const KEEP_LYR=KEEP_UNDER_LABELS.concat(['net-stations-layer','radars','radars-dot']);
   function keepCustom(prev,next){
     if(!prev)return next;
@@ -686,9 +686,10 @@ body.nav.land #sheet #via-box{zoom:.55}
     });
     locate(true);
   });
-  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();syncTrafficOverlay();boostRoads();roadLabels();igoLook();if(typeof syncLabels==='function')syncLabels()}});
+  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();syncTrafficOverlay();boostRoads();roadLabels();igoLook()}});
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
+    if(/api\.tomtom\.com\/traffic/.test(String(er.url||er.message||''))){toast(er.status==403?'TomTom anahtarı trafik için yetkili değil':er.status==429?'TomTom kotası doldu':'Trafik karoları yüklenemiyor');return}
     if(!usedRaster&&/openfreemap\.org\/styles\//.test(String(er.url||er.message||''))){
       usedRaster=true;curStyle=STYLE_RASTER;$('#map').classList.toggle('dk',!!isNight);
       map.setStyle(STYLE_RASTER,{transformStyle:keepCustom});toast('Vektör harita yüklenemedi, klasik harita kullanılıyor');return;
@@ -6380,38 +6381,30 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     if(cons.length){const s=(S.trugo||[]).find(x=>x.rid===rid);if(s)s.connectors=cons}
   }
 
-  /* canlı trafik: vektör haritanın üstüne şeffaf Google katmanı (route/done üstünde, istasyon ve radarların altında) */
+  /* developer.tomtom.com'dan alınan, Traffic API yetkili anahtarınız (yalnız kişisel kullanım) */
+  const TOMTOM_TILE_KEY='';
+  /* canlı trafik: vektör haritanın üstüne şeffaf TomTom akış karoları (route/done üstünde, istasyon ve radarların altında) */
   function syncTrafficOverlay(){
     try{
-      const id='google-traffic-layer',has=map.getLayer(id);
+      const id='traffic-layer',has=map.getLayer(id);
       if(!trafficOn){if(has)map.removeLayer(id);return}
-      if(!map.getSource('google-traffic'))map.addSource('google-traffic',{type:'raster',tiles:[0,1,2,3].map(n=>'https://mt'+n+'.google.com/vt?lyrs=h,traffic&hl=tr&x={x}&y={y}&z={z}'),tileSize:256,minzoom:10,maxzoom:18,attribution:'© Google'});
+      if(!map.getSource('traffic'))map.addSource('traffic',{type:'raster',tiles:['https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=256&key='+encodeURIComponent(TOMTOM_TILE_KEY)],tileSize:256,minzoom:10,maxzoom:18,attribution:'© TomTom'});
       const before=['net-stations-layer','radars'].find(l=>map.getLayer(l));
-      if(!has){map.addLayer({id,type:'raster',source:'google-traffic',paint:{'raster-opacity':.9}},before);return}
+      if(!has){map.addLayer({id,type:'raster',source:'traffic',paint:{'raster-opacity':.9}},before);return}
       /* yalnızca sıra bozulduysa taşı (her taşıma yeni styledata üretir) */
       const o=map.getStyle().layers.map(l=>l.id),i=o.indexOf(id);
       if(i<o.indexOf('route')||i<o.indexOf('done')||(before&&i>o.indexOf(before)))map.moveLayer(id,before);
     }catch(e){console.warn('syncTrafficOverlay',e)}
   }
-  /* Trafik açıkken vektör haritanın kendi yazıları gizlenir: Google karosundaki yazılarla üst üste binip kalınlaşıyordu */
-  function syncLabels(){
-    try{
-      const mine=new Set(['radars-label']);
-      map.getStyle().layers.forEach(l=>{
-        if(l.type!=='symbol'||mine.has(l.id))return;
-        const v=trafficOn?'none':'visible';
-        if((map.getLayoutProperty(l.id,'visibility')||'visible')!==v)map.setLayoutProperty(l.id,'visibility',v);
-      });
-    }catch(e){}
-  }
   let trafficOn=false;
   function toggleTraffic(){
+    if(!trafficOn&&!TOMTOM_TILE_KEY){toast('Trafik için TomTom anahtarı girilmemiş');return}
     trafficOn=!trafficOn;
     const btn=$('#tb-traf');
     if(btn){btn.style.background=trafficOn?'var(--ac)':'';btn.style.color=trafficOn?'#111':''}
     try{
-      syncTrafficOverlay();syncLabels();
-      toast(trafficOn?'Google Canlı Trafik açıldı 🚦':'Google Canlı Trafik kapatıldı');
+      syncTrafficOverlay();
+      toast(trafficOn?'Canlı trafik açıldı 🚦':'Canlı trafik kapatıldı');
     }catch(e){toast('Trafik yüklenemedi: '+e)}
   }
 
