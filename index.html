@@ -6386,6 +6386,13 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
   const TJ={r:null,at:0,busy:false,data:[]};
   function syncJam(){
     try{
+      /* rota yokken: tüm yolların trafik karoları (Worker /tile üzerinden) */
+      const tiles=trafficOn&&!cur(),has=map.getLayer('traffic-layer');
+      if(!tiles){if(has)map.removeLayer('traffic-layer')}
+      else if(!has){
+        if(!map.getSource('traffic'))map.addSource('traffic',{type:'raster',tiles:[getWorker()+'/tile/{z}/{x}/{y}'],tileSize:256,minzoom:10,maxzoom:18,attribution:'© TomTom'});
+        map.addLayer({id:'traffic-layer',type:'raster',source:'traffic',paint:{'raster-opacity':.9}},['net-stations-layer','radars'].find(l=>map.getLayer(l)));
+      }
       if(!map.getSource('jam'))map.addSource('jam',{type:'geojson',data:FC(TJ.data)});
       if(!map.getLayer('jam')&&map.getLayer('done'))map.addLayer({id:'jam',type:'line',source:'jam',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','m'],[1,2],'#ff9800','#e53935'],'line-width':['interpolate',['exponential',1.4],['zoom'],10,3.6,14,8.4,18,16.8]}},'done');
     }catch(e){console.warn('syncJam',e)}
@@ -6393,6 +6400,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
   function setJam(f){TJ.data=f;ensureRouteLayers();syncJam();const src=map.getSource('jam');if(src)src.setData(FC(f))}
   async function jamTick(){
     const r=cur();
+    syncJam();
     if(!trafficOn||TJ.busy||document.hidden)return;
     if(!r||!r.pts){if(TJ.data.length)setJam([]);return}
     if(TJ.r===r&&Date.now()-TJ.at<180000)return; /* kota: 3 dakikada bir */
@@ -6425,7 +6433,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     if(btn){btn.style.background=trafficOn?'var(--ac)':'';btn.style.color=trafficOn?'#111':''}
     TJ.r=null;
     if(!trafficOn)setJam([]);
-    toast(!trafficOn?'Rota trafiği kapatıldı':cur()?'Rota trafiği sorgulanıyor 🚦':'Önce bir rota oluştur');
+    toast(!trafficOn?'Rota trafiği kapatıldı':cur()?'Rota trafiği sorgulanıyor 🚦':'Trafik açıldı 🚦 (yakınlaşınca görünür)');
     jamTick();
   }
 
