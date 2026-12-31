@@ -5305,20 +5305,20 @@ body.nav.land #sheet #via-box{zoom:.55}
     return best;
   }
   /* geride bırakılan iz: rota çizgisinin yarı kalınlığında */
-  const TR=[];
+  const FREE_TRAIL=[];
   function trailDraw(){
     try{
       if(!map.getSource('trail'))map.addSource('trail',{type:'geojson',data:FC([])});
       if(!map.getLayer('trail'))map.addLayer({id:'trail',type:'line',source:'trail',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#7a3c9e','line-width':['interpolate',['exponential',1.4],['zoom'],10,1.8,14,4.2,18,8.4]}},map.getLayer('alts')?'alts':undefined);
-      map.getSource('trail').setData(FC(TR.filter(l=>l.length>1).map(l=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:l}}))));
+      map.getSource('trail').setData(FC(FREE_TRAIL.filter(l=>l.length>1).map(l=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:l}}))));
     }catch(e){}
   }
   function trailAdd(p){
-    let l=TR[TR.length-1];const q=l&&l[l.length-1],d=q?hav(q,p):1e9;
+    let l=FREE_TRAIL[FREE_TRAIL.length-1];const q=l&&l[l.length-1],d=q?hav(q,p):1e9;
     if(d<4)return;
-    if(d>100)TR.push(l=[]);
+    if(d>100)FREE_TRAIL.push(l=[]);
     l.push(p);
-    if(TR.reduce((n,x)=>n+x.length,0)>5000){TR[0].shift();if(!TR[0].length)TR.shift()}
+    if(FREE_TRAIL.reduce((n,x)=>n+x.length,0)>5000){FREE_TRAIL[0].shift();if(!FREE_TRAIL[0].length)FREE_TRAIL.shift()}
     trailDraw();
   }
   function freeFrame(ts){
@@ -5370,7 +5370,7 @@ body.nav.land #sheet #via-box{zoom:.55}
   }
   navigator.geolocation&&navigator.geolocation.watchPosition(g=>{
     const p=[g.coords.longitude,g.coords.latitude],now=Date.now();
-    if(S.nav||S.routes.length){freeStop();F.last=null;if(TR.length){TR.length=0;trailDraw()}return}
+    if(S.nav||S.routes.length){freeStop();F.last=null;if(FREE_TRAIL.length){FREE_TRAIL.length=0;trailDraw()}return}
     let v=(g.coords.speed||0)*3.6;
     if(g.coords.speed==null&&F.last)v=hav(F.last.p,p)/Math.max(1,(now-F.last.t)/1000)*3.6;
     if(F.last&&hav(F.last.p,p)>8)F.h=g.coords.heading!=null&&!isNaN(g.coords.heading)?g.coords.heading:brg(F.last.p,p);
