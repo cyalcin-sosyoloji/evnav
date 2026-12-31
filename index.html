@@ -6414,6 +6414,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
         f.push({type:'Feature',properties:{m:z.m},geometry:{type:'LineString',coordinates:r.pts.slice(a[0],b[0]+1)}});
       });
       setJam(f);
+      toast('Trafik: '+j.jams.length+' yoğun kesim, '+f.length+' tanesi çizildi',6000);
     }catch(e){toast('Trafik alınamadı: '+String(e&&e.message||e).slice(0,100))}
     finally{TJ.busy=false}
   }
@@ -6424,7 +6425,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     if(btn){btn.style.background=trafficOn?'var(--ac)':'';btn.style.color=trafficOn?'#111':''}
     TJ.r=null;
     if(!trafficOn)setJam([]);
-    toast(trafficOn?'Rota trafiği açıldı 🚦':'Rota trafiği kapatıldı');
+    toast(!trafficOn?'Rota trafiği kapatıldı':cur()?'Rota trafiği sorgulanıyor 🚦':'Önce bir rota oluştur');
     jamTick();
   }
 
