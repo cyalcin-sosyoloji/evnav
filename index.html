@@ -584,12 +584,12 @@ body.nav.land #sheet #via-box{zoom:.55}
   /* Vektör stiller (OpenFreeMap, anahtar gerektirmez). Ağ/engel olursa raster OSM'ye düşer. */
   const STYLE_DAY='https://tiles.openfreemap.org/styles/liberty',STYLE_NIGHT='https://tiles.openfreemap.org/styles/dark';
   const STYLE_RASTER={version:8,sources:{day:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap'}},layers:[{id:'day',type:'raster',source:'day'}]};
-  const STYLE_GOOGLE={version:8,sources:{gm:{type:'raster',tiles:[0,1,2,3].map(n=>'https://mt'+n+'.google.com/vt?lyrs=m@221000000,traffic&hl=tr&x={x}&y={y}&z={z}'),tileSize:256,maxzoom:18,attribution:'© Google'}},layers:[{id:'gm',type:'raster',source:'gm'}]};
+
   let usedRaster=false,curStyle=night0?STYLE_NIGHT:STYLE_DAY;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:curStyle});
   /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik) yeni stile taşır */
   const KEEP_SRC=['trail','alts','route','done','radars','net-stations','google-traffic'];
-  const KEEP_UNDER_LABELS=['google-traffic-layer','trail','alts','rcase','route','done'];
+  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','google-traffic-layer'];
   const KEEP_LYR=KEEP_UNDER_LABELS.concat(['net-stations-layer','radars','radars-dot']);
   function keepCustom(prev,next){
     if(!prev)return next;
@@ -615,7 +615,7 @@ body.nav.land #sheet #via-box{zoom:.55}
   }
   /* ---- iGO tarzı görünüm ---- */
   function igoLook(){
-    if(usedRaster||trafficOn)return;
+    if(usedRaster)return;
     const set=(id,k,v)=>{try{if(JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)}catch(e){}};
     if(map.getMaxPitch()<70)map.setMaxPitch(70);
     (map.getStyle().layers||[]).forEach(l=>{
@@ -650,7 +650,7 @@ body.nav.land #sheet #via-box{zoom:.55}
   setInterval(roadLabels,1000);
   function boostRoads(){
     try{
-      if(usedRaster||trafficOn)return;
+      if(usedRaster)return;
       (map.getStyle().layers||[]).forEach(l=>{
         if(l.type!=='line'||l['source-layer']!=='transportation')return;
         if(!/^(road|bridge|tunnel)_/.test(l.id)||/rail|path|pedestrian|ferry|transit|aeroway|steps|cycle/.test(l.id))return;
@@ -665,8 +665,8 @@ body.nav.land #sheet #via-box{zoom:.55}
   }
   function firstSymbolId(){try{const L=map.getStyle().layers;let at=0;L.forEach((l,i)=>{if(l.type!=='symbol')at=i+1});return L[at]?L[at].id:undefined}catch(e){return undefined}}
   function applyBaseStyle(n){
-    const want=trafficOn?STYLE_GOOGLE:(usedRaster?STYLE_RASTER:(n?STYLE_NIGHT:STYLE_DAY));
-    $('#map').classList.toggle('dk',!!n&&(usedRaster||trafficOn));
+    const want=usedRaster?STYLE_RASTER:(n?STYLE_NIGHT:STYLE_DAY);
+    $('#map').classList.toggle('dk',!!n&&usedRaster);
     if(want===curStyle)return;
     curStyle=want;map.setStyle(want,{transformStyle:keepCustom});
   }
@@ -686,7 +686,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     });
     locate(true);
   });
-  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();boostRoads();roadLabels();igoLook();if(typeof syncLabels==='function')syncLabels()}});
+  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();syncTrafficOverlay();boostRoads();roadLabels();igoLook();if(typeof syncLabels==='function')syncLabels()}});
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
     if(!usedRaster&&/openfreemap\.org\/styles\//.test(String(er.url||er.message||''))){
@@ -6380,22 +6380,22 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     if(cons.length){const s=(S.trugo||[]).find(x=>x.rid===rid);if(s)s.connectors=cons}
   }
 
-  /* trafik katmanı harita etiketlerinin ALTINA girsin (yazılar vektör haritanın kendi fontuyla kalsın) */
-  function trafficBefore(){
+  /* canlı trafik: vektör haritanın üstüne şeffaf Google katmanı (route/done üstünde, istasyon ve radarların altında) */
+  function syncTrafficOverlay(){
     try{
-      const mine=new Set(['google-traffic-layer','alts','rcase','route','done','net-stations-layer','radars','radars-dot','radars-label']);
-      const L=map.getStyle().layers;let at=0;
-      L.forEach((l,i)=>{if(l.type!=='symbol'&&!mine.has(l.id))at=i+1});
-      if(L[at])return L[at].id;
-    }catch(e){}
-    return map.getLayer('radars')?'radars':undefined;
+      const id='google-traffic-layer',has=map.getLayer(id);
+      if(!trafficOn){if(has)map.removeLayer(id);return}
+      if(!map.getSource('google-traffic'))map.addSource('google-traffic',{type:'raster',tiles:[0,1,2,3].map(n=>'https://mt'+n+'.google.com/vt?lyrs=h,traffic&hl=tr&x={x}&y={y}&z={z}'),tileSize:256,minzoom:10,maxzoom:18,attribution:'© Google'});
+      const before=['net-stations-layer','radars'].find(l=>map.getLayer(l));
+      if(!has){map.addLayer({id,type:'raster',source:'google-traffic',paint:{'raster-opacity':.9}},before);return}
+      /* yalnızca sıra bozulduysa taşı (her taşıma yeni styledata üretir) */
+      const o=map.getStyle().layers.map(l=>l.id),i=o.indexOf(id);
+      if(i<o.indexOf('route')||i<o.indexOf('done')||(before&&i>o.indexOf(before)))map.moveLayer(id,before);
+    }catch(e){console.warn('syncTrafficOverlay',e)}
   }
-  /* true: yazısız trafik (lyrs=traffic&style=15). Boş görünürse false yap: eski adres (yazılı) */
-  const TRAFFIC_CLEAN=false;
   /* Trafik açıkken vektör haritanın kendi yazıları gizlenir: Google karosundaki yazılarla üst üste binip kalınlaşıyordu */
   function syncLabels(){
     try{
-      if(!map.isStyleLoaded())return;
       const mine=new Set(['radars-label']);
       map.getStyle().layers.forEach(l=>{
         if(l.type!=='symbol'||mine.has(l.id))return;
@@ -6410,7 +6410,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     const btn=$('#tb-traf');
     if(btn){btn.style.background=trafficOn?'var(--ac)':'';btn.style.color=trafficOn?'#111':''}
     try{
-      applyBaseStyle(!!isNight); /* trafik açık: Google ana harita + trafik, kapalı: eski vektör harita */
+      syncTrafficOverlay();syncLabels();
       toast(trafficOn?'Google Canlı Trafik açıldı 🚦':'Google Canlı Trafik kapatıldı');
     }catch(e){toast('Trafik yüklenemedi: '+e)}
   }
