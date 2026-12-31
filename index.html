@@ -6394,7 +6394,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
         map.addLayer({id:'traffic-layer',type:'raster',source:'traffic',paint:{'raster-opacity':.9}},['net-stations-layer','radars'].find(l=>map.getLayer(l)));
       }
       if(!map.getSource('jam'))map.addSource('jam',{type:'geojson',data:FC(TJ.data)});
-      if(!map.getLayer('jam')&&map.getLayer('done'))map.addLayer({id:'jam',type:'line',source:'jam',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','m'],[1,2],'#ff9800','#e53935'],'line-width':['interpolate',['exponential',1.4],['zoom'],10,3.6,14,8.4,18,16.8]}},'done');
+      if(!map.getLayer('jam')&&map.getLayer('done'))map.addLayer({id:'jam',type:'line',source:'jam',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','m'],[3,4],'#e53935','#ffc400'],'line-width':['interpolate',['exponential',1.4],['zoom'],10,3.6,14,8.4,18,16.8]}},'done');
     }catch(e){console.warn('syncJam',e)}
   }
   function setJam(f){TJ.data=f;ensureRouteLayers();syncJam();const src=map.getSource('jam');if(src)src.setData(FC(f))}
