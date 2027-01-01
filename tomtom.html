@@ -1130,7 +1130,38 @@ body.nav.land #sheet #via-box{zoom:.55}
     const hd=S.hdg&&Date.now()-S.hdg.t<10000&&Math.hypot((locs[0][0]-S.hdg.p[0])*.77,locs[0][1]-S.hdg.p[1])*111195<50?S.hdg.h:null;
     if(hd!=null)Object.assign(bodyObj.locations[0],{heading:hd,heading_tolerance:60});
 
-    /* tek bir Valhalla isteği: önce yerel köprü, sonra web */
+    /* rota TomTom Routing'den (harita ile aynı yol verisi); sonuç uygulamanın rota biçimine çevrilir */
+    const TT_MAN={DEPART:1,ARRIVE:4,ARRIVE_RIGHT:5,ARRIVE_LEFT:6,STRAIGHT:8,FOLLOW:8,BEAR_RIGHT:9,TURN_RIGHT:10,SHARP_RIGHT:11,MAKE_UTURN:13,TRY_MAKE_UTURN:13,SHARP_LEFT:14,TURN_LEFT:15,BEAR_LEFT:16,ENTER_MOTORWAY:17,ENTER_FREEWAY:17,ENTER_HIGHWAY:17,ENTRANCE_RAMP:18,TAKE_EXIT:20,MOTORWAY_EXIT_RIGHT:20,MOTORWAY_EXIT_LEFT:21,KEEP_RIGHT:23,KEEP_LEFT:24,SWITCH_PARALLEL_ROAD:22,SWITCH_MAIN_ROAD:22,ROUNDABOUT_CROSS:26,ROUNDABOUT_RIGHT:26,ROUNDABOUT_LEFT:26,ROUNDABOUT_BACK:26,TAKE_FERRY:28};
+    const ttTrip=x=>{
+      const pts=[],starts=[];
+      x.legs.forEach(l=>{starts.push(pts.length);l.points.forEach(q=>pts.push([q.longitude,q.latitude]))});
+      const mans=((x.guidance&&x.guidance.instructions)||[]).filter(i=>i.maneuver!=='WAYPOINT_REACHED').map(i=>{
+        const idx=Math.min(i.pointIndex,pts.length-1),names=[i.street,...(i.roadNumbers||[])].filter(Boolean);
+        const m={type:TT_MAN[i.maneuver]||8,idx,begin_shape_index:idx,instruction:i.message||'',verbal_pre_transition_instruction:i.message||'',street_names:names};
+        if(i.roundaboutExitNumber)m.roundabout_exit_count=i.roundaboutExitNumber;
+        if(i.signpostText)m.sign={exit_toward:[{text:i.signpostText}]};
+        return m;
+      });
+      return {pts,mans,viaIndex:starts.length>1?starts[1]:-1,summary:{time:x.summary.travelTimeInSeconds}};
+    };
+    const tomtom=async(bo)=>{
+      const o=(bo.costing_options&&bo.costing_options.auto)||{};
+      let q='instructionsType=text&language=tr-TR&routeRepresentation=polyline&traffic=true&travelMode=car';
+      if(bo.alternates)q+='&maxAlternatives='+bo.alternates;
+      if(bo.locations[0].heading!=null)q+='&vehicleHeading='+Math.round(bo.locations[0].heading)%360;
+      if(o.shortest)q+='&routeType=shortest';
+      if(o.use_highways===0)q+='&avoid=motorways';
+      if(o.use_tolls===0)q+='&avoid=tollRoads';
+      const path=bo.locations.map(l=>l.lat+','+l.lon).join(':');
+      try{
+        const r=await tfetch(TT_BASE+'/routing/1/calculateRoute/'+path+'/json?'+q,{cache:'no-store'},15000);
+        if(!r.ok)return {j:null,err:'TomTom '+r.status};
+        const t=(await r.json()).routes.map(ttTrip);
+        return {j:{trip:t[0],alternates:t.slice(1).map(trip=>({trip}))},err:''};
+      }catch(e){return {j:null,err:'TomTom bağlantı hatası'}}
+    };
+
+    /* yedek: Valhalla (önce yerel köprü, sonra web) */
     const valhalla=async(bo)=>{
       const bs=JSON.stringify(bo);let j=null,err='';
       if(window.AndroidBridge && typeof window.AndroidBridge.fetchRoute==='function'){
@@ -1154,10 +1185,17 @@ body.nav.land #sheet #via-box{zoom:.55}
     };
     const tmo=(p,ms)=>Promise.race([p,new Promise(res=>setTimeout(()=>res({j:null,err:''}),ms))]);
 
-    const baseP=valhalla(bodyObj);
+    /* TomTom yanıt vermezse Valhalla'ya düşülür ve bu ekrana yazılır */
+    let osm=false;
+    const plan1=async bo=>{
+      const a=await tomtom(bo);if(a.j)return a;
+      if(!osm){osm=true;toast((a.err||'TomTom rota alınamadı')+' · OpenStreetMap rotası kullanılıyor')}
+      return valhalla(bo);
+    };
+    const baseP=plan1(bodyObj);
     /* çok seçenekli mod: en kısa / otoyolsuz / gişesiz varyantları paralel istenir */
     const variants=many?[['En kısa',{shortest:true}],['Otoyolsuz',{use_highways:0}],['Gişesiz',{use_tolls:0}]]
-      .map(([lb,x])=>({lb,p:tmo(valhalla({...bodyObj,alternates:0,costing_options:{auto:x}}),12000)})):[];
+      .map(([lb,x])=>({lb,p:tmo(plan1({...bodyObj,alternates:0,costing_options:{auto:x}}),12000)})):[];
     const {j,err:lastErr}=await baseP;
 
     if(j && j.trip){
@@ -1200,9 +1238,9 @@ body.nav.land #sheet #via-box{zoom:.55}
     throw new Error('Rota alınamadı: '+(lastErr||(j&&j.error)||'servis yanıt vermedi'));
   }
   function build(t){
-    const pts=[],mans=[];
-    let viaIndex=-1;
-    t.legs.forEach((l,li)=>{
+    const pts=t.pts?t.pts:[],mans=t.pts?t.mans:[];
+    let viaIndex=t.pts?t.viaIndex:-1;
+    (t.legs||[]).forEach((l,li)=>{
       const s=dec(l.shape),off=pts.length?pts.length-1:0;
       if(pts.length)s.shift();
       if(li===1) viaIndex=pts.length;
