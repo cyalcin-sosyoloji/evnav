@@ -606,15 +606,15 @@ body.nav.land #sheet #via-box{zoom:.55}
     map.setStyle(want,{transformStyle:keepCustom,diff:false});
     toast(p==='yandex'?'Yandex Sokak Haritası':p==='yandex_sat'?'Yandex Uydu Haritası':'TomTom Haritası');
   }
-  let usedRaster=false,curStyle=night0?STYLE_NIGHT:STYLE_DAY;
-  const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,maxZoom:22,attributionControl:{compact:true},style:curStyle,transformStyle:keepCustom,transformRequest:url=>({url:ttWithKey(url)})});
+  let usedRaster=false,curStyle=null;
+  const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,maxZoom:22,attributionControl:{compact:true},style:{version:8,sources:{},layers:[]},transformRequest:url=>({url:ttWithKey(url)})});
   /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik, OSM binaları) yeni stile taşır */
   const KEEP_SRC=['trail','alts','route','done','radars','net-stations','traffic','osm-bld'];
   const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','traffic-layer','osm-3d-buildings'];
   const KEEP_LYR=KEEP_UNDER_LABELS.concat(['net-stations-layer','radars','radars-dot','radars-label']);
   function keepCustom(prev,next){
+    if(next)next=JSON.parse(JSON.stringify(next).replace(/%%/g,'%')); /* TomTom gece stili JSON'ındaki "24%%" sözdizimi hatasını HER ZAMAN düzelt */
     if(!prev)return next;
-    next=JSON.parse(JSON.stringify(next).replace(/%%/g,'%')); /* TomTom gece stili JSON'ındaki "24%%" sözdizimi hatasını düzelt */
     KEEP_SRC.forEach(id=>{if(prev.sources&&prev.sources[id])next.sources[id]=prev.sources[id]});
     const mine=(prev.layers||[]).filter(l=>KEEP_LYR.includes(l.id));
     const under=mine.filter(l=>KEEP_UNDER_LABELS.includes(l.id)),over=mine.filter(l=>!KEEP_UNDER_LABELS.includes(l.id));
