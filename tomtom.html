@@ -595,8 +595,8 @@ body.nav.land #sheet #via-box{zoom:.55}
   let usedRaster=false,curStyle=null;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,maxZoom:22,attributionControl:{compact:true},style:{version:8,sources:{},layers:[]},transformRequest:url=>({url:ttWithKey(url)})});
   /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik, OSM binaları) yeni stile taşır */
-  const KEEP_SRC=['trail','alts','route','done','radars','net-stations','traffic','osm-bld'];
-  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','traffic-layer','osm-3d-buildings'];
+  const KEEP_SRC=['trafficdir','trail','alts','route','done','radars','net-stations','traffic','osm-bld'];
+  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','traffic-layer','trafficdir-layer','osm-3d-buildings'];
   const KEEP_LYR=KEEP_UNDER_LABELS.concat(['net-stations-layer','radars','radars-dot','radars-label']);
   function keepCustom(prev,next){
     if(next)next=JSON.parse(JSON.stringify(next).replace(/%%/g,'%')); /* TomTom gece stili JSON'ındaki "24%%" sözdizimi hatasını HER ZAMAN düzelt */
@@ -1193,11 +1193,12 @@ body.nav.land #sheet #via-box{zoom:.55}
         if(i.signpostText)m.sign={exit_toward:[{text:i.signpostText}]};
         return m;
       });
-      return {pts,mans,viaIndex:starts.length>1?starts[1]:-1,summary:{time:x.summary.travelTimeInSeconds}};
+      const lim=(x.sections||[]).filter(s=>s.sectionType==='SPEED_LIMIT'&&s.maxSpeedLimitInKmh>0).map(s=>({a:s.startPointIndex,b:s.endPointIndex,v:s.maxSpeedLimitInKmh}));
+      return {pts,mans,lim,viaIndex:starts.length>1?starts[1]:-1,summary:{time:x.summary.travelTimeInSeconds}};
     };
     const tomtom=async(bo)=>{
       const o=(bo.costing_options&&bo.costing_options.auto)||{};
-      let q='instructionsType=text&language=tr-TR&routeRepresentation=polyline&traffic=true&travelMode=car';
+      let q='instructionsType=text&language=tr-TR&routeRepresentation=polyline&traffic=true&travelMode=car&sectionType=speedLimit';
       if(bo.alternates)q+='&maxAlternatives='+bo.alternates;
       if(bo.locations[0].heading!=null)q+='&vehicleHeading='+Math.round(bo.locations[0].heading)%360;
       if(o.shortest)q+='&routeType=shortest';
@@ -1240,7 +1241,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     const pts=t.pts,mans=t.mans,viaIndex=t.viaIndex;
     const cum=[0];for(let i=1;i<pts.length;i++)cum[i]=cum[i-1]+hav(pts[i-1],pts[i]);
     const viaDist = viaIndex>0 ? cum[viaIndex] : null;
-    return {pts,mans,cum,dist:cum[cum.length-1],time:t.summary.time,ch:[],viaIndex,viaDist};
+    return {pts,mans,lim:t.lim||[],cum,dist:cum[cum.length-1],time:t.summary.time,ch:[],viaIndex,viaDist};
   }
   function fixFonts(){
     try{
@@ -5341,7 +5342,7 @@ body.nav.land #sheet #via-box{zoom:.55}
   }
   function freeStop(){
     if(!F.on)return;F.on=false;F.box.hidden=true;S.freeList=[];
-    F.dp=F.dh=null;F.cam=false;
+    F.dp=F.dh=F.q=null;F.cam=false;
     if(!S.nav){car.remove();map.easeTo({pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:800})}
   }
   async function freeInfo(p){
@@ -5374,7 +5375,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     if(v>15){F.move=now;F.on=true}
     if(!F.on)return;
     if(now-F.move>30000)return freeStop();
-    if(now-F.t>10000){F.t=now;freeInfo(p)}
+    if(now-F.t>10000&&(!F.q||hav(F.q,p)>=200)){F.t=now;F.q=p;freeInfo(p)}
     const sn=snapRoad(p,F.h);
     F.p=sn?sn.p:p;F.ch=sn?sn.h:F.h;F.v=v;F.tf=performance.now();
     if(!F.raf){F.ts=0;car.setLngLat(F.dp||p).addTo(map);F.raf=requestAnimationFrame(freeFrame)}
@@ -6231,6 +6232,9 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
   function slTick(r){
     const p=S.dp||S.pos;if(!p)return;
     const T=SL.tt,now=Date.now();
+    /* 0) Rota üzerindeyken limit rota yanıtından okunur, sorgu gitmez */
+    const sec=!S.off&&(r.lim||[]).find(x=>(S.idx||0)>=x.a&&(S.idx||0)<x.b);
+    if(sec){SL.cur=sec.v;SL.t=now;SL.src='tt';T.v=null;setSL(sec.v);return}
     /* 1) TomTom: ~250 m'de bir veya en az 12 sn'de bir (kota için) */
     if(!T.busy&&(!T.p||(now-T.at>12000&&hav(p,T.p)>60)||(now-T.at>3000&&hav(p,T.p)>250))&&(!T.err||now-T.at>20000))ttFetch(p,r);
     let v=null;
@@ -6341,6 +6345,78 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     }catch(e){console.warn('syncTrafficOverlay',e)}
   }
   let trafficOn=false;
+  /* Canlı trafiği yalnızca gidiş yönünde çiz. Varsayım: TomTom akış çizgisinin nokta sırası trafik yönüdür
+     (tek yönlü veri: traffic_road_coverage=one_side). Ters taraf görünürse TD_FLIP=180 yapın. */
+  const TD_FLIP=0,TD_CELL=.002;
+  let tdRoute=null,tdGrid=null,tdSig='';
+  const tdKey=(x,y)=>Math.floor(x/TD_CELL)+':'+Math.floor(y/TD_CELL);
+  function tdIndex(r){
+    const g=new Map();
+    for(let i=0;i<r.pts.length-1;i++){
+      const a=r.pts[i],b=r.pts[i+1],n=Math.max(1,Math.ceil(Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))/TD_CELL*2));
+      for(let k=0;k<=n;k++){const key=tdKey(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n);let l=g.get(key);if(!l)g.set(key,l=new Set());l.add(i)}
+    }
+    return g;
+  }
+  /* parça (a→b) rotaya 25 m'den yakın ve aynı yönde mi? */
+  function tdOnRoute(a,b,both){
+    const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],k=Math.cos(m[1]*Math.PI/180),h=brg(a,b)+TD_FLIP;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      for(const i of tdGrid.get(tdKey(m[0]+dx*TD_CELL,m[1]+dy*TD_CELL))||[]){
+        const p=tdRoute.pts[i],q=tdRoute.pts[i+1],ax=(q[0]-p[0])*k,ay=q[1]-p[1],px=(m[0]-p[0])*k,py=m[1]-p[1],l2=ax*ax+ay*ay;
+        if(!l2)continue;
+        const t=Math.max(0,Math.min(1,(px*ax+py*ay)/l2));
+        if(Math.hypot(px-t*ax,py-t*ay)*111195>25)continue;
+        let d=Math.abs(((brg(p,q)-h+540)%360)-180);
+        if(both)d=Math.min(d,180-d);
+        if(d<45)return true;
+      }
+    }
+    return false;
+  }
+  function tdFilter(features,test){
+    const out=[];
+    for(const f of features){
+      const g=f.geometry,both=f.properties.traffic_road_coverage==='full';
+      for(const line of g.type==='MultiLineString'?g.coordinates:g.type==='LineString'?[g.coordinates]:[]){
+        let run=[];
+        const end=()=>{if(run.length>1)out.push({type:'Feature',properties:{traffic_level:f.properties.traffic_level??1},geometry:{type:'LineString',coordinates:run}});run=[]};
+        for(let i=1;i<line.length;i++){
+          if(test(line[i-1],line[i],both)){if(!run.length)run.push(line[i-1]);run.push(line[i])}else end();
+        }
+        end();
+      }
+    }
+    return out;
+  }
+  /* Rota varsa rotaya göre, rotasız sürüşte araç yönüne göre; ikisi de yoksa tüm trafik görünür */
+  function tdUpdate(){
+    try{
+      const raw=map.getLayer('traffic-layer'),id='trafficdir-layer';
+      const r=trafficOn&&raw&&S.routes.length?cur():null;
+      const free=trafficOn&&raw&&!r&&F.on&&F.h!=null;
+      if(!r&&!free){
+        if(map.getLayer(id))map.removeLayer(id);
+        if(raw)map.setPaintProperty('traffic-layer','line-opacity',1);
+        tdSig='';return;
+      }
+      if(r&&r!==tdRoute){tdRoute=r;tdGrid=tdIndex(r);tdSig=''}
+      const feats=map.querySourceFeatures('traffic',{sourceLayer:'Traffic flow'});
+      const test=r?tdOnRoute:(a,b,both)=>{let d=Math.abs(((brg(a,b)+TD_FLIP-F.h+540)%360)-180);if(both)d=Math.min(d,180-d);return d<60};
+      if(!map.getSource('trafficdir'))map.addSource('trafficdir',{type:'geojson',data:FC([])});
+      if(!map.getLayer(id)){
+        map.addLayer({id,type:'line',source:'trafficdir',layout:{'line-cap':'round','line-join':'round'},
+          paint:{'line-color':map.getPaintProperty('traffic-layer','line-color'),'line-width':map.getPaintProperty('traffic-layer','line-width')}},
+          ['net-stations-layer','radars'].find(l=>map.getLayer(l)));
+        tdSig='';
+      }
+      if(map.getPaintProperty('traffic-layer','line-opacity')!==0)map.setPaintProperty('traffic-layer','line-opacity',0);
+      const sig=feats.length+'|'+feats.reduce((n,f)=>n+(f.properties.traffic_level||0),0).toFixed(2)+'|'+(r?'r':Math.round(F.h/15));
+      if(sig===tdSig)return;tdSig=sig;
+      map.getSource('trafficdir').setData(FC(tdFilter(feats,test)));
+    }catch(e){console.warn('tdUpdate',e)}
+  }
+  setInterval(()=>{if(!document.hidden)tdUpdate()},2000);
   function toggleTraffic(){
     trafficOn=!trafficOn;
     const btn=$('#tb-traf');
