@@ -614,16 +614,38 @@ body.nav.land #sheet #via-box{zoom:.55}
     else if(h==='match'){for(let i=3;i<o.length-1;i+=2)o[i]=scaleW(o[i],k);o[o.length-1]=scaleW(o[o.length-1],k)}
     return o;
   }
+  /* ---- 3D binalar: TomTom vektör karolarındaki bina tabanları, 'height' (m) kadar yükseltilir ---- */
+  const BINA=['Building','Other building','School building','Factory building','Hospital building','Hotel building','Place of worship','Cultural Facility','Government Administration Office','Railway Station','Subway Station','Other town block'];
+  function ensureBuildings(){
+    try{
+      const st=map.getStyle(),ls=st.layers||[];
+      const base=ls.find(l=>l.source&&l.source!=='traffic'&&l['source-layer']&&st.sources[l.source]&&st.sources[l.source].type==='vector');
+      if(!base)return;
+      /* stilin kendi 3D katmanları gizlenir (üst üste binip titremesin) */
+      ls.forEach(l=>{if(l.type==='fill-extrusion'&&!l.id.startsWith('bina3d-')&&(!l.layout||l.layout.visibility!=='none'))map.setLayoutProperty(l.id,'visibility','none')});
+      const names=new Set(BINA);
+      ls.forEach(l=>{if(l.source===base.source&&/building|town ?block/i.test(l['source-layer']||''))names.add(l['source-layer'])});
+      const before=['trail','alts','rcase','route','done'].find(id=>map.getLayer(id))||(ls.find(l=>l.type==='symbol')||{}).id;
+      names.forEach(n=>{
+        const id='bina3d-'+n;if(map.getLayer(id))return;
+        const def={id,type:'fill-extrusion',source:base.source,'source-layer':n,minzoom:15,
+          paint:{'fill-extrusion-height':['coalesce',['get','height'],6],'fill-extrusion-color':'#e3d6bd','fill-extrusion-opacity':.92}};
+        if(/town ?block/i.test(n))def.filter=['has','height'];
+        map.addLayer(def,before);
+      });
+    }catch(e){console.warn('ensureBuildings',e)}
+  }
   /* ---- iGO tarzı görünüm ---- */
   function igoLook(){
     if(usedRaster)return;
     const set=(id,k,v)=>{try{if(JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)}catch(e){}};
     if(map.getMaxPitch()<70)map.setMaxPitch(70);
+    ensureBuildings();
     (map.getStyle().layers||[]).forEach(l=>{
       const id=l.id,src=l['source-layer'];
       if(l.source==='traffic')return;
       if(l.source==='route'&&l.type==='line'){if(!/cas|out|bg/i.test(id))set(id,'line-color','#2f8bff');return}
-      if(l.type==='fill-extrusion'){set(id,'fill-extrusion-color',isNight?'#3a4558':'#e3d6bd');set(id,'fill-extrusion-opacity',.92);return}
+      if(l.type==='fill-extrusion'){if(!id.startsWith('bina3d-'))return;set(id,'fill-extrusion-color',isNight?'#3a4558':'#e3d6bd');set(id,'fill-extrusion-opacity',.92);return}
       if(isNight)return;
       if(src==='roads'&&l.type==='line'){
         if(/rail|ferry|path|restricted|construction/i.test(id))return;
