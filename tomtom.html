@@ -447,6 +447,8 @@ body.nav.land #sheet #via-box{zoom:.55}
 </script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
+  if(!Promise.any){Promise.any=p=>new Promise((res,rej)=>{let e=[],c=p.length;if(!c)return rej(new AggregateError(e));p.forEach((x,i)=>Promise.resolve(x).then(res,err=>{e[i]=err;if(--c===0)rej(e)}))})}
+  if(!Promise.allSettled){Promise.allSettled=p=>Promise.all(p.map(x=>Promise.resolve(x).then(v=>({status:'fulfilled',value:v}),r=>({status:'rejected',reason:r}))))}
   const $=s=>document.querySelector(s);
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const S={routes:[],sel:0,dest:null,name:'',nav:false,sim:false,idx:0,said:{},voice:true,stations:[],mult:1,off:0,follow:true,pos:null,start:null,d:0,mk:[],lastDone:0,sr:[],viaName:null,activeViaStation:null};
@@ -579,22 +581,40 @@ body.nav.land #sheet #via-box{zoom:.55}
 
   /* ---------- harita ---------- */
   const night0=(h=>h<7||h>=19)(new Date().getHours());
+  /* İsteğe bağlı lokal TomTom anahtarı (?ttkey=... veya localStorage 'evnav_tt_key'); yoksa Worker kullanılır */
+  const TT_LOCAL_KEY=(()=>{try{const u=new URLSearchParams(location.search);if(u.has('ttkey')){const v=(u.get('ttkey')||'').trim();v?localStorage.setItem('evnav_tt_key',v):localStorage.removeItem('evnav_tt_key');try{u.delete('ttkey');const q=u.toString();history.replaceState(null,'',location.pathname+(q?'?'+q:'')+location.hash)}catch(e){}}return (localStorage.getItem('evnav_tt_key')||'').trim()}catch(e){return ''}})();
+  const ttWithKey=u=>{if(!TT_LOCAL_KEY||!u.startsWith('https://api.tomtom.com/'))return u;const sep=u.includes('?')?'&':'?';return /[?&]key=/.test(u)?u.replace(/([?&]key=)[^&]*/,'$1'+encodeURIComponent(TT_LOCAL_KEY)):u+sep+'key='+encodeURIComponent(TT_LOCAL_KEY)};
   /* TomTom vektör stilleri; yüklenemezse TomTom raster karolarına düşer. */
-  /* TÜM harita katmanları TomTom'dan; anahtar Worker'da, istekler /tt üzerinden geçer */
-  const TT_BASE='https://evnav-radar.cyalcin1965.workers.dev/tt';
+  /* Varsayılan olarak anahtar Worker'da tutulur; lokal anahtar varsa doğrudan api.tomtom.com kullanılır */
+  const TT_BASE=TT_LOCAL_KEY?'https://api.tomtom.com':'https://evnav-radar.cyalcin1965.workers.dev/tt';
   /* TomTom vektör sürüş stilleri; stil alınamazsa resim karosuna düşer */
   const ttStyle=m=>TT_BASE+'/style/1/style/22.2.1-9?map=2/'+m;
   const STYLE_DAY=ttStyle('basic_street-light-driving'),STYLE_NIGHT=ttStyle('basic_street-dark-driving');
   const STYLE_RASTER={version:8,sources:{day:{type:'raster',tiles:[TT_BASE+'/map/1/tile/basic/main/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© TomTom'}},layers:[{id:'day',type:'raster',source:'day'}]};
+  const STYLE_RASTER_NIGHT={version:8,sources:{night:{type:'raster',tiles:[TT_BASE+'/map/1/tile/basic/night/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© TomTom'}},layers:[{id:'night',type:'raster',source:'night'}]};
+  /* Yandex Harita ve Uydu raster altlıkları */
+  const STYLE_YANDEX={version:8,sources:{yandex:{type:'raster',tiles:['https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=tr_TR'],tileSize:256,maxzoom:19,attribution:'© Yandex'}},layers:[{id:'yandex',type:'raster',source:'yandex'}]};
+  const STYLE_YANDEX_SAT={version:8,sources:{yandexSat:{type:'raster',tiles:['https://sat01.maps.yandex.net/tiles?l=sat&x={x}&y={y}&z={z}&lang=tr_TR'],tileSize:256,maxzoom:19,attribution:'© Yandex'}},layers:[{id:'yandexSat',type:'raster',source:'yandexSat'}]};
+  let activeProvider='tomtom';
+  function setMapProvider(p){
+    activeProvider=p;
+    let want;
+    if(p==='yandex')want=STYLE_YANDEX;
+    else if(p==='yandex_sat')want=STYLE_YANDEX_SAT;
+    else want=isNight?STYLE_NIGHT:STYLE_DAY;
+    curStyle=want;
+    map.setStyle(want,{transformStyle:keepCustom,diff:false});
+    toast(p==='yandex'?'Yandex Sokak Haritası':p==='yandex_sat'?'Yandex Uydu Haritası':'TomTom Haritası');
+  }
   let usedRaster=false,curStyle=night0?STYLE_NIGHT:STYLE_DAY;
-  const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:curStyle});
-  /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik) yeni stile taşır */
-  const KEEP_SRC=['trail','alts','route','done','radars','net-stations','traffic'];
-  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','traffic-layer'];
-  const KEEP_LYR=KEEP_UNDER_LABELS.concat(['net-stations-layer','radars','radars-dot']);
+  const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:curStyle,transformStyle:keepCustom,transformRequest:url=>({url:ttWithKey(url)})});
+  /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik, OSM binaları) yeni stile taşır */
+  const KEEP_SRC=['trail','alts','route','done','radars','net-stations','traffic','osm-bld'];
+  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','traffic-layer','osm-3d-buildings'];
+  const KEEP_LYR=KEEP_UNDER_LABELS.concat(['net-stations-layer','radars','radars-dot','radars-label']);
   function keepCustom(prev,next){
     if(!prev)return next;
-    next=JSON.parse(JSON.stringify(next)); /* sabit stil nesnesi (Google/raster) her geçişte kirlenmesin */
+    next=JSON.parse(JSON.stringify(next).replace(/%%/g,'%')); /* TomTom gece stili JSON'ındaki "24%%" sözdizimi hatasını düzelt */
     KEEP_SRC.forEach(id=>{if(prev.sources&&prev.sources[id])next.sources[id]=prev.sources[id]});
     const mine=(prev.layers||[]).filter(l=>KEEP_LYR.includes(l.id));
     const under=mine.filter(l=>KEEP_UNDER_LABELS.includes(l.id)),over=mine.filter(l=>!KEEP_UNDER_LABELS.includes(l.id));
@@ -614,14 +634,51 @@ body.nav.land #sheet #via-box{zoom:.55}
     else if(h==='match'){for(let i=3;i<o.length-1;i+=2)o[i]=scaleW(o[i],k);o[o.length-1]=scaleW(o[o.length-1],k)}
     return o;
   }
-  /* ---- 3D binalar: TomTom stilindeki "3D - Building" katmanı soluk (0.3) geldiği için belirginleştirilir ---- */
+  /* ---- Binalar: OpenStreetMap 3D bina veri katmanı ve TomTom bina renkleri ---- */
   function ensureBuildings(){
     if(usedRaster)return;
     try{
-      const set=(id,k,v)=>{if(JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)};
+      if(!map.getSource('osm-bld')){
+        map.addSource('osm-bld',{
+          type:'vector',
+          tiles:['https://tiles.versatiles.org/tiles/osm/{z}/{x}/{y}.pbf'],
+          minzoom:13,
+          maxzoom:17
+        });
+      }
+      if(!map.getLayer('osm-3d-buildings')){
+        const B=firstSymbolId();
+        map.addLayer({
+          id:'osm-3d-buildings',
+          type:'fill-extrusion',
+          source:'osm-bld',
+          'source-layer':'buildings',
+          minzoom:13,
+          paint:{
+            'fill-extrusion-color':isNight?'#343f52':'#d2c8b4',
+            'fill-extrusion-height':['coalesce',['get','height'],['*',['coalesce',['get','levels'],3],3.8],12],
+            'fill-extrusion-base':['coalesce',['get','min_height'],0],
+            'fill-extrusion-opacity':.88,
+            'fill-extrusion-vertical-gradient':true
+          }
+        },B);
+      }else{
+        try{map.setPaintProperty('osm-3d-buildings','fill-extrusion-color',isNight?'#343f52':'#d2c8b4')}catch(e){}
+      }
+
+      const set=(id,k,v)=>{try{if(map.getLayer(id)&&JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)}catch(e){}};
       (map.getStyle().layers||[]).forEach(l=>{
-        if(l.type!=='fill-extrusion')return;
-        set(l.id,'fill-extrusion-color',isNight?'#3a4558':'#d2c3a5');set(l.id,'fill-extrusion-opacity',.92);
+        if(l.type==='fill-extrusion'&&l.id!=='osm-3d-buildings'){
+          set(l.id,'fill-extrusion-color',isNight?'#3a4558':'#d2c8b4');
+          set(l.id,'fill-extrusion-opacity',.92);
+          set(l.id,'fill-extrusion-height',['coalesce',['get','height'],12]);
+        }else if(l.id==='Buildings - Fill'){
+          set(l.id,'fill-color',isNight?'#2a3242':'#d0c4ae');
+          set(l.id,'fill-opacity',.85);
+        }else if(l.id==='Buildings - Outline'){
+          set(l.id,'line-color',isNight?'#48556e':'#a89c86');
+          set(l.id,'line-width',1);
+        }
       });
     }catch(e){console.warn('ensureBuildings',e)}
   }
@@ -631,12 +688,13 @@ body.nav.land #sheet #via-box{zoom:.55}
     const set=(id,k,v)=>{try{if(JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)}catch(e){}};
     if(map.getMaxPitch()<70)map.setMaxPitch(70);
     ensureBuildings();
+    try{map.setSky&&map.setSky(isNight?{'sky-color':'#0b1630','horizon-color':'#27344f'}:{'sky-color':'#6fb4ee','horizon-color':'#dcefff'})}catch(e){}
+    if(isNight)return;
     (map.getStyle().layers||[]).forEach(l=>{
       const id=l.id,src=l['source-layer'];
       if(l.source==='traffic')return;
       if(l.source==='route'&&l.type==='line'){if(!/cas|out|bg/i.test(id))set(id,'line-color','#2f8bff');return}
       if(l.type==='fill-extrusion')return;
-      if(isNight)return;
       if(src==='roads'&&l.type==='line'){
         if(/rail|ferry|path|restricted|construction/i.test(id))return;
         const c=/outline/i.test(id),col=(m,p,s,o)=>['match',['get','category'],['motorway','trunk'],m,'primary',p,['secondary','tertiary'],s,o];
@@ -644,15 +702,16 @@ body.nav.land #sheet #via-box{zoom:.55}
       }
       if(id==='Water - Fill'){set(id,'fill-color','#74b4ea');return}
       if(id==='Landuse - Vegetation'||id==='Landuse - Recreation'){set(id,'fill-color','#b5d68c');return}
+      if(id==='Landcover - Built-up area'||id==='Landuse - Urban'){set(id,'fill-color','#dfd7c6');return}
       if(l.type==='background')set(id,'background-color','#e9e6d3');
       else if(l.type==='fill'&&src==='water')set(id,'fill-color','#74b4ea');
       else if(l.type==='fill'&&/park|wood|grass/.test(id))set(id,'fill-color','#b5d68c');
+      else if(l.type==='fill'&&/built_up|urban/.test(id))set(id,'fill-color','#dfd7c6');
       else if(l.type==='line'&&src==='transportation'&&/^(road|bridge)_/.test(id)&&!/rail|path|pedestrian/.test(id)){
         const c=/casing/.test(id);
         set(id,'line-color',/motorway/.test(id)?(c?'#a34a12':'#ff9d2e'):/trunk|primary/.test(id)?(c?'#a8791a':'#ffd23f'):(c?'#7d848d':'#ffffff'));
       }
     });
-    try{map.setSky&&map.setSky(isNight?{'sky-color':'#0b1630','horizon-color':'#27344f'}:{'sky-color':'#6fb4ee','horizon-color':'#dcefff'})}catch(e){}
   }
   /* Yol adı tekrarını seyrelt; sürüşte yol numarası kutularını gizle */
   function roadLabels(){
@@ -686,10 +745,12 @@ body.nav.land #sheet #via-box{zoom:.55}
   }
   function firstSymbolId(){try{const L=map.getStyle().layers;let at=0;L.forEach((l,i)=>{if(l.type!=='symbol')at=i+1});return L[at]?L[at].id:undefined}catch(e){return undefined}}
   function applyBaseStyle(n){
-    const want=usedRaster?STYLE_RASTER:(n?STYLE_NIGHT:STYLE_DAY);
-    $('#map').classList.toggle('dk',!!n&&usedRaster);
+    if(activeProvider==='yandex'){curStyle=STYLE_YANDEX;map.setStyle(STYLE_YANDEX,{transformStyle:keepCustom,diff:false});return}
+    if(activeProvider==='yandex_sat'){curStyle=STYLE_YANDEX_SAT;map.setStyle(STYLE_YANDEX_SAT,{transformStyle:keepCustom,diff:false});return}
+    const want=usedRaster?(n?STYLE_RASTER_NIGHT:STYLE_RASTER):(n?STYLE_NIGHT:STYLE_DAY);
+    $('#map').classList.remove('dk');
     if(want===curStyle)return;
-    curStyle=want;map.setStyle(want,{transformStyle:keepCustom});
+    curStyle=want;map.setStyle(want,{transformStyle:keepCustom,diff:false});
   }
   const carEl=document.createElement('div');carEl.className='car';carEl.innerHTML='<svg viewBox="0 0 48 110" xmlns="http://www.w3.org/2000/svg"><g fill="#111" stroke="#fff" stroke-width="1"><rect x="1.500" y="18" width="7" height="17" rx="3"/><rect x="39.500" y="18" width="7" height="17" rx="3"/><rect x="1.500" y="76" width="7" height="17" rx="3"/><rect x="39.500" y="76" width="7" height="17" rx="3"/></g><path d="M5 22Q5 3 24 3Q43 3 43 22V98Q43 107 34 107H14Q5 107 5 98Z" fill="#e6e9ee" stroke="#1b1c20" stroke-width="2"/><path d="M13 12Q24 8 35 12M14 18Q24 15 34 18" fill="none" stroke="#b7bcc5" stroke-width="1.500"/><path d="M11 37Q24 31 37 37L39.500 52H8.500Z" fill="#1b1c20"/><rect x="11" y="53" width="26" height="31" rx="4" fill="#cfd4db"/><path d="M11.500 55V82M36.500 55V82" stroke="#7d838d" stroke-width="2"/><path d="M9.500 86H38.500L36 96Q24 99 12 96Z" fill="#1b1c20"/><rect x="9" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="29" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="10" y="102" width="28" height="2.500" rx="1.200" fill="#ff4d4d"/><ellipse cx="3" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><ellipse cx="45" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><path d="M20 14h8" stroke="#ffd21f" stroke-width="2" stroke-linecap="round"/><g><rect x="11" y="53" width="26" height="31" rx="4" fill="#111"/><text x="24" y="74" font-family="system-ui,sans-serif" font-weight="900" font-size="16" text-anchor="middle" fill="#ffd21f">CY</text></g></svg>';
   const car=new maplibregl.Marker({element:carEl,rotationAlignment:'map',pitchAlignment:'viewport'});
@@ -699,6 +760,7 @@ body.nav.land #sheet #via-box{zoom:.55}
   map.on('load',()=>{
     try{const at=document.querySelector('.maplibregl-ctrl-attrib');if(at){at.removeAttribute('open');at.classList.remove('maplibregl-compact-show')}}catch(e){}
     ensureRouteLayers();
+    ensureBuildings();
     map.on('click','alts',e=>{const i=e.features[0].properties.i;selectRoute(+i)});
     setTheme(night0);
     astorReady.then(()=>{
@@ -715,9 +777,9 @@ body.nav.land #sheet #via-box{zoom:.55}
     /* tanı: TomTom isteği hata verirse durum kodu ve yolu ekrana yaz */
     if(/\/tt\/(style|map)\//.test(String(er.url||er.message||'')))toast('Harita hatası '+(er.status||'')+' '+String(er.url||er.message).replace(/^.*\/tt\//,'').split('?')[0]);
     if(/\/tt\/traffic/.test(String(er.url||er.message||''))){toast(er.status==403?'TomTom anahtarı trafik için yetkili değil':er.status==429?'TomTom kotası doldu':'Trafik karoları yüklenemiyor');return}
-    if(!usedRaster&&/\/tt\/style\/1\/style\//.test(String(er.url||er.message||''))){
-      usedRaster=true;curStyle=STYLE_RASTER;$('#map').classList.toggle('dk',!!isNight);
-      map.setStyle(STYLE_RASTER,{transformStyle:keepCustom});toast('Vektör harita yüklenemedi, klasik harita kullanılıyor');return;
+    if(!usedRaster&&/\/style\/1\/style\//.test(String(er.url||er.message||''))){
+      usedRaster=true;curStyle=isNight?STYLE_RASTER_NIGHT:STYLE_RASTER;$('#map').classList.remove('dk');
+      map.setStyle(curStyle,{transformStyle:keepCustom,diff:false});toast('Vektör harita yüklenemedi, klasik harita kullanılıyor');return;
     }
     if(/tile|Failed to fetch|NetworkError/i.test(String(er.message)))toast('Harita karoları yüklenemiyor (ağ/engel)');
   });
@@ -4882,7 +4944,7 @@ body.nav.land #sheet #via-box{zoom:.55}
 
   function tfetch(url,opt,ms){
     const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||9000);
-    return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t));
+    return fetch(ttWithKey(url),{...opt,signal:c.signal}).finally(()=>clearTimeout(t));
   }
   function parseAstor(data){
     if(!data)return [];
@@ -5025,7 +5087,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     if(!getWorker())return {error:'Worker adresi yok'};
     try{
       let r;
-      if(kind==='speedlimit')r=await wfetch('/speedlimit?lat='+a.lat+'&lon='+a.lon+(a.heading>=0?'&heading='+a.heading:''),{},ms);
+      if(kind==='speedlimit')r=TT_LOCAL_KEY?await tfetch(TT_BASE+'/search/2/reverseGeocode/'+a.lat+','+a.lon+'.json?returnSpeedLimit=true'+(a.heading>=0?'&heading='+a.heading:''),{},ms):await wfetch('/speedlimit?lat='+a.lat+'&lon='+a.lon+(a.heading>=0?'&heading='+a.heading:''),{},ms);
       else if(kind==='trugo_list')r=await wfetch('/trugo/list',{},ms);
       else if(kind==='trugo_detail')r=await wfetch('/trugo/detail?id='+encodeURIComponent(a.id),{},ms);
       else return {error:'Bu özellik yalnızca Android uygulamasında çalışır'};
