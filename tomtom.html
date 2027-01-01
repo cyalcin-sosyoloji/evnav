@@ -595,8 +595,8 @@ body.nav.land #sheet #via-box{zoom:.55}
   let usedRaster=false,curStyle=null;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,maxZoom:22,attributionControl:{compact:true},style:{version:8,sources:{},layers:[]},transformRequest:url=>({url:ttWithKey(url)})});
   /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik, OSM binaları) yeni stile taşır */
-  const KEEP_SRC=['trafficdir','trail','alts','route','done','radars','net-stations','traffic','osm-bld'];
-  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','traffic-layer','trafficdir-layer','osm-3d-buildings'];
+  const KEEP_SRC=['trafficdir','trail','alts','route','done','radars','net-stations','traffic','osm-bld','osm-small'];
+  const KEEP_UNDER_LABELS=['trail','alts','rcase','route','done','traffic-layer','trafficdir-layer','osm-3d-buildings','osm-3d-small'];
   const KEEP_LYR=KEEP_UNDER_LABELS.concat(['net-stations-layer','radars','radars-dot','radars-label']);
   function keepCustom(prev,next){
     if(next)next=JSON.parse(JSON.stringify(next).replace(/%%/g,'%')); /* TomTom gece stili JSON'ındaki "24%%" sözdizimi hatasını HER ZAMAN düzelt */
@@ -645,8 +645,9 @@ body.nav.land #sheet #via-box{zoom:.55}
         const ids=ls.map(l=>l.id);
         if(first&&ids.indexOf(id)>ids.indexOf(first.id))map.moveLayer(id,first.id);
       }
+      shrinkBuildings(color,first?first.id:before);
       /* TomTom'un 3D binaları kapatılır: üst üste binip titremesin */
-      ls.forEach(l=>{if(l.type==='fill-extrusion'&&l.id!==id&&(!l.layout||l.layout.visibility!=='none'))map.setLayoutProperty(l.id,'visibility','none')});
+      ls.forEach(l=>{if(l.type==='fill-extrusion'&&l.id!==id&&l.id!=='osm-3d-small'&&(!l.layout||l.layout.visibility!=='none'))map.setLayoutProperty(l.id,'visibility','none')});
 
       const set=(id,k,v)=>{try{if(map.getLayer(id)&&JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)}catch(e){}};
       (map.getStyle().layers||[]).forEach(l=>{
@@ -659,6 +660,31 @@ body.nav.land #sheet #via-box{zoom:.55}
         }
       });
     }catch(e){console.warn('ensureBuildings',e)}
+  }
+  /* Binaları kendi merkezine doğru küçült (1 = gerçek boyut) */
+  const BLD_K=0.8;
+  let bldSig='';
+  function shrinkRings(rings){
+    const o=rings[0].slice(0,-1),cx=o.reduce((a,p)=>a+p[0],0)/o.length,cy=o.reduce((a,p)=>a+p[1],0)/o.length;
+    return rings.map(r=>r.map(p=>[cx+(p[0]-cx)*BLD_K,cy+(p[1]-cy)*BLD_K]));
+  }
+  function shrinkBuildings(color,before){
+    const src='osm-small',id='osm-3d-small';
+    if(!map.getSource(src)){map.addSource(src,{type:'geojson',data:{type:'FeatureCollection',features:[]}});bldSig=''}
+    if(!map.getLayer(id))map.addLayer({id,type:'fill-extrusion',source:src,minzoom:15,paint:{'fill-extrusion-color':color,
+      'fill-extrusion-height':['coalesce',['get','height'],7],'fill-extrusion-base':['coalesce',['get','min_height'],0],'fill-extrusion-opacity':.88}},before);
+    else if(map.getPaintProperty(id,'fill-extrusion-color')!==color)map.setPaintProperty(id,'fill-extrusion-color',color);
+    /* asıl katman 15'ten itibaren gizlenir, yalnızca veri kaynağı olarak kalır */
+    map.setLayerZoomRange('osm-3d-buildings',14,24);
+    map.setPaintProperty('osm-3d-buildings','fill-extrusion-opacity',['step',['zoom'],.88,15,0]);
+    if(map.getZoom()<15||!map.isSourceLoaded('osm-bld'))return;
+    const list=map.querySourceFeatures('osm-bld',{sourceLayer:'buildings',filter:['!=',['get','hide_3d'],true]});
+    const b=map.getBounds(),sig=list.length+'|'+b.toArray().flat().map(v=>v.toFixed(3)).join();
+    if(sig===bldSig)return;
+    bldSig=sig;
+    const features=list.map(f=>{const g=f.geometry,m=g.type==='Polygon';
+      return {type:'Feature',properties:f.properties,geometry:{type:g.type,coordinates:m?shrinkRings(g.coordinates):g.coordinates.map(shrinkRings)}}});
+    map.getSource(src).setData({type:'FeatureCollection',features});
   }
   /* ---- iGO tarzı görünüm ---- */
   function igoLook(){
