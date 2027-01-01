@@ -235,6 +235,21 @@
       body.nav.land #vsel{right:calc(133px + env(safe-area-inset-right,0px))}
       body.nav.land #jv{right:calc(133px + env(safe-area-inset-right,0px))}
     }
+    /* ===== iGO tarzı sürüş ekranı (silmek için bu bloğu kaldırın) ===== */
+    body.nav #man,body.nav #hud,body.nav #sheet .card{--tx:#fff;--mu:#b7c5da;color:#fff;background:linear-gradient(#2b3a52ee,#0d1420f2);border:1px solid #ffffff2e;box-shadow:0 6px 18px #0007}
+    body.nav #side button{background:#14202ed9;color:#fff;border-color:#ffffff2e}
+    body.nav #hud.over{background:linear-gradient(#d93d3aee,#8e1512f2)}
+    body.nav #mi svg{filter:brightness(1.6)}
+    body.nav #sl{color:#111}
+    body.nav #sl.unk{color:#b7c5da}
+    body.nav.land #man{left:10px;right:auto;width:150px}
+    body.nav.land #mi{width:96px;height:96px}
+    body.nav.land #md{font-size:24px}
+    body.nav.land:not(.sx) #sheet{left:0;right:0;bottom:0;width:auto;max-width:none}
+    body.nav.land:not(.sx) #sheet .card{border-radius:0;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px))}
+    body.nav.land:not(.sx) #hud{top:auto;left:auto;right:10px;bottom:calc(var(--sh,0px) + 8px)}
+    body.nav.land:not(.sx) #side{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto}
+    body.nav.land:not(.sx) #rad{left:10px;bottom:calc(var(--sh,0px) + 8px)}
 </style>    <style>
       /* saat ve km büyük, kalan süre yarısı */
       body.nav.land.land #sheet #eta,body.nav.land.land #sheet #rem{font-size:24px!important;font-weight:800}
@@ -643,8 +658,8 @@ body.nav.land #sheet #via-box{zoom:.55}
         set(id,'line-color',c?col('#a34a12','#a8791a','#a8791a','#7d848d'):col('#ff9d2e','#ffd23f','#ffe680','#ffffff'));return;
       }
       if(id==='Water - Fill'){set(id,'fill-color','#74b4ea');return}
-      if(id==='Landuse - Vegetation'||id==='Landuse - Recreation'){set(id,'fill-color','#b5d68c');return}
-      if(l.type==='background')set(id,'background-color','#e9e6d3');
+      if(id==='Landuse - Vegetation'||id==='Landuse - Recreation'){set(id,'fill-color','#a6cf78');return}
+      if(l.type==='background')set(id,'background-color','#e6dfc4');
       else if(l.type==='fill'&&src==='water')set(id,'fill-color','#74b4ea');
       else if(l.type==='fill'&&/park|wood|grass/.test(id))set(id,'fill-color','#b5d68c');
       else if(l.type==='line'&&src==='transportation'&&/^(road|bridge)_/.test(id)&&!/rail|path|pedestrian/.test(id)){
@@ -710,6 +725,9 @@ body.nav.land #sheet #via-box{zoom:.55}
   map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();syncTrafficOverlay();boostRoads();roadLabels();igoLook()}});
   /* styledata anında stil çoğu kez 'yüklenmemiş' görünür; binalar harita durulunca da boyanır */
   map.on('idle',ensureBuildings);
+  /* sürüşte sade ekran: dükkân/kurum simgeleri gizlenir */
+  setInterval(()=>{try{const v=S.nav?'none':'visible';
+    if(map.getLayer('POI - Basic')&&(map.getLayoutProperty('POI - Basic','visibility')||'visible')!==v)map.setLayoutProperty('POI - Basic','visibility',v)}catch(e){}},1000);
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
     /* tanı: TomTom isteği hata verirse durum kodu ve yolu ekrana yaz */
@@ -5662,7 +5680,7 @@ function viaHTML(r,viaRem){
     S.dh=S.dh==null?hd:_la(S.dh,hd,_ex(dt,180));
     car.setLngLat(p).setRotation(S.dh);
     if(S.follow){
-      const tp=S.tz>16.5?67:60;
+      const tp=S.tz>16.5?70:65;
       S.cb=_la(S.cb==null?S.dh:S.cb,S.dh,_ex(dt,450));S.z+=(S.tz-S.z)*_ex(dt,700);S.pt+=(tp-S.pt)*_ex(dt,700);
       map.jumpTo({center:p,bearing:S.cb,pitch:S.pt,zoom:S.z,padding:S.pad});
     }
