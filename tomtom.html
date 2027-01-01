@@ -626,6 +626,13 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(l.source==='route'&&l.type==='line'){if(!/cas|out|bg/i.test(id))set(id,'line-color','#2f8bff');return}
       if(l.type==='fill-extrusion'){set(id,'fill-extrusion-color',isNight?'#3a4558':'#e3d6bd');set(id,'fill-extrusion-opacity',.92);return}
       if(isNight)return;
+      if(src==='roads'&&l.type==='line'){
+        if(/rail|ferry|path|restricted|construction/i.test(id))return;
+        const c=/outline/i.test(id),col=(m,p,s,o)=>['match',['get','category'],['motorway','trunk'],m,'primary',p,['secondary','tertiary'],s,o];
+        set(id,'line-color',c?col('#a34a12','#a8791a','#a8791a','#7d848d'):col('#ff9d2e','#ffd23f','#ffe680','#ffffff'));return;
+      }
+      if(id==='Water - Fill'){set(id,'fill-color','#74b4ea');return}
+      if(id==='Landuse - Vegetation'||id==='Landuse - Recreation'){set(id,'fill-color','#b5d68c');return}
       if(l.type==='background')set(id,'background-color','#e9e6d3');
       else if(l.type==='fill'&&src==='water')set(id,'fill-color','#74b4ea');
       else if(l.type==='fill'&&/park|wood|grass/.test(id))set(id,'fill-color','#b5d68c');
@@ -642,7 +649,7 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(!map.isStyleLoaded())return;
       (map.getStyle().layers||[]).forEach(l=>{
         if(l.type!=='symbol'||l['source-layer']==null)return;
-        if(/shield/.test(l.id)){
+        if(/shield/i.test(l.id)){
           const o=S.nav?0:1;
           ['icon-opacity','text-opacity'].forEach(k=>{const c=map.getPaintProperty(l.id,k);if((c==null?1:c)!==o)map.setPaintProperty(l.id,k,o)});
         }else if(l['source-layer']==='transportation_name'&&map.getLayoutProperty(l.id,'symbol-spacing')!==900)
@@ -695,7 +702,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     /* tanı: TomTom isteği hata verirse durum kodu ve yolu ekrana yaz */
     if(/\/tt\/(style|map)\//.test(String(er.url||er.message||'')))toast('Harita hatası '+(er.status||'')+' '+String(er.url||er.message).replace(/^.*\/tt\//,'').split('?')[0]);
     if(/\/tt\/traffic/.test(String(er.url||er.message||''))){toast(er.status==403?'TomTom anahtarı trafik için yetkili değil':er.status==429?'TomTom kotası doldu':'Trafik karoları yüklenemiyor');return}
-    if(!usedRaster&&/\/tt\/(style|map)\/1\//.test(String(er.url||er.message||''))){
+    if(!usedRaster&&/\/tt\/style\/1\/style\//.test(String(er.url||er.message||''))){
       usedRaster=true;curStyle=STYLE_RASTER;$('#map').classList.toggle('dk',!!isNight);
       map.setStyle(STYLE_RASTER,{transformStyle:keepCustom});toast('Vektör harita yüklenemedi, klasik harita kullanılıyor');return;
     }
