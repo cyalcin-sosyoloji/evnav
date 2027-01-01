@@ -584,8 +584,9 @@ body.nav.land #sheet #via-box{zoom:.55}
   /* TomTom vektör stilleri; yüklenemezse TomTom raster karolarına düşer. */
   /* TÜM harita katmanları TomTom'dan; anahtar Worker'da, istekler /tt üzerinden geçer */
   const TT_BASE='https://evnav-radar.cyalcin1965.workers.dev/tt';
-  const ttStyle=(m,poi)=>TT_BASE+'/style/1/style/22.2.1-9?map=2/'+m+'&poi=2/'+poi;
-  const STYLE_DAY=ttStyle('basic_street-light','poi_light'),STYLE_NIGHT=ttStyle('basic_street-dark','poi_dark');
+  /* gündüz/gece TomTom resim karoları (yazı katmanlarımız için glyphs gerekli) */
+  const ttRaster=m=>({version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{day:{type:'raster',tiles:[TT_BASE+'/map/1/tile/basic/'+m+'/{z}/{x}/{y}.png'],tileSize:256,maxzoom:22,attribution:'© TomTom'}},layers:[{id:'day',type:'raster',source:'day'}]});
+  const STYLE_DAY=ttRaster('main'),STYLE_NIGHT=ttRaster('night');
   const STYLE_RASTER={version:8,sources:{day:{type:'raster',tiles:[TT_BASE+'/map/1/tile/basic/main/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© TomTom'}},layers:[{id:'day',type:'raster',source:'day'}]};
   let usedRaster=false,curStyle=night0?STYLE_NIGHT:STYLE_DAY;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:curStyle});
