@@ -662,7 +662,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     }catch(e){console.warn('ensureBuildings',e)}
   }
   /* Binaları kendi merkezine doğru küçült (1 = gerçek boyut) */
-  const BLD_K=0.8;
+  const BLD_K=0.6;
   let bldSig='';
   function shrinkRings(rings){
     const o=rings[0].slice(0,-1),cx=o.reduce((a,p)=>a+p[0],0)/o.length,cy=o.reduce((a,p)=>a+p[1],0)/o.length;
