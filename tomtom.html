@@ -643,7 +643,7 @@ body.nav.land #sheet #via-box{zoom:.55}
           type:'vector',
           tiles:['https://tiles.versatiles.org/tiles/osm/{z}/{x}/{y}.pbf'],
           minzoom:13,
-          maxzoom:17
+          maxzoom:22
         });
       }
       if(!map.getLayer('osm-3d-buildings')){
@@ -654,6 +654,7 @@ body.nav.land #sheet #via-box{zoom:.55}
           source:'osm-bld',
           'source-layer':'buildings',
           minzoom:13,
+          maxzoom:22,
           paint:{
             'fill-extrusion-color':isNight?'#343f52':'#d2c8b4',
             'fill-extrusion-height':['coalesce',['get','height'],['*',['coalesce',['get','levels'],3],3.8],12],
