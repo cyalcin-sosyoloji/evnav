@@ -592,20 +592,6 @@ body.nav.land #sheet #via-box{zoom:.55}
   const STYLE_DAY=ttStyle('basic_street-light-driving'),STYLE_NIGHT=ttStyle('basic_street-dark-driving');
   const STYLE_RASTER={version:8,sources:{day:{type:'raster',tiles:[TT_BASE+'/map/1/tile/basic/main/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© TomTom'}},layers:[{id:'day',type:'raster',source:'day'}]};
   const STYLE_RASTER_NIGHT={version:8,sources:{night:{type:'raster',tiles:[TT_BASE+'/map/1/tile/basic/night/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© TomTom'}},layers:[{id:'night',type:'raster',source:'night'}]};
-  /* Yandex Harita ve Uydu raster altlıkları */
-  const STYLE_YANDEX={version:8,sources:{yandex:{type:'raster',tiles:['https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=tr_TR'],tileSize:256,maxzoom:19,attribution:'© Yandex'}},layers:[{id:'yandex',type:'raster',source:'yandex'}]};
-  const STYLE_YANDEX_SAT={version:8,sources:{yandexSat:{type:'raster',tiles:['https://sat01.maps.yandex.net/tiles?l=sat&x={x}&y={y}&z={z}&lang=tr_TR'],tileSize:256,maxzoom:19,attribution:'© Yandex'}},layers:[{id:'yandexSat',type:'raster',source:'yandexSat'}]};
-  let activeProvider='tomtom';
-  function setMapProvider(p){
-    activeProvider=p;
-    let want;
-    if(p==='yandex')want=STYLE_YANDEX;
-    else if(p==='yandex_sat')want=STYLE_YANDEX_SAT;
-    else want=isNight?STYLE_NIGHT:STYLE_DAY;
-    curStyle=want;
-    map.setStyle(want,{transformStyle:keepCustom,diff:false});
-    toast(p==='yandex'?'Yandex Sokak Haritası':p==='yandex_sat'?'Yandex Uydu Haritası':'TomTom Haritası');
-  }
   let usedRaster=false,curStyle=null;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,maxZoom:22,attributionControl:{compact:true},style:{version:8,sources:{},layers:[]},transformRequest:url=>({url:ttWithKey(url)})});
   /* Stil değişince kendi kaynak/katmanlarımızı (rota, istasyon, radar, trafik, OSM binaları) yeni stile taşır */
@@ -638,42 +624,33 @@ body.nav.land #sheet #via-box{zoom:.55}
   function ensureBuildings(){
     if(usedRaster)return;
     try{
-      if(!map.getSource('osm-bld')){
-        map.addSource('osm-bld',{
-          type:'vector',
-          tiles:['https://tiles.versatiles.org/tiles/osm/{z}/{x}/{y}.pbf'],
-          minzoom:13,
-          maxzoom:22
-        });
-      }
-      if(!map.getLayer('osm-3d-buildings')){
-        const B=firstSymbolId();
-        map.addLayer({
-          id:'osm-3d-buildings',
-          type:'fill-extrusion',
-          source:'osm-bld',
-          'source-layer':'buildings',
-          minzoom:13,
-          maxzoom:22,
-          paint:{
-            'fill-extrusion-color':isNight?'#343f52':'#d2c8b4',
-            'fill-extrusion-height':['coalesce',['get','height'],['*',['coalesce',['get','levels'],3],3.8],12],
-            'fill-extrusion-base':['coalesce',['get','min_height'],0],
-            'fill-extrusion-opacity':.88,
-            'fill-extrusion-vertical-gradient':true
-          }
-        },B);
+      /* VersaTiles binaları yalnızca 14. zoom karolarında var; daha yakında aynı karo büyütülür */
+      if(!map.getSource('osm-bld'))map.addSource('osm-bld',{type:'vector',tiles:['https://tiles.versatiles.org/tiles/osm/{z}/{x}/{y}.pbf'],minzoom:14,maxzoom:14,attribution:'© OpenStreetMap'});
+      const id='osm-3d-buildings',color=isNight?'#343f52':'#d2c8b4';
+      const ls=map.getStyle().layers||[];
+      /* binalar rota ve trafiğin ALTINDA kalmalı */
+      const under=['trail','alts','rcase','route','done','traffic-layer'];
+      const first=ls.find(l=>under.includes(l.id));
+      const before=first?first.id:firstSymbolId();
+      if(!map.getLayer(id)){
+        const h=['coalesce',['get','height'],7];
+        map.addLayer({id,type:'fill-extrusion',source:'osm-bld','source-layer':'buildings',minzoom:14,
+          filter:['!=',['get','hide_3d'],true],
+          paint:{'fill-extrusion-color':color,
+            'fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,15,h],
+            'fill-extrusion-base':['interpolate',['linear'],['zoom'],14,0,15,['coalesce',['get','min_height'],0]],
+            'fill-extrusion-opacity':.88}},before);
       }else{
-        try{map.setPaintProperty('osm-3d-buildings','fill-extrusion-color',isNight?'#343f52':'#d2c8b4')}catch(e){}
+        if(map.getPaintProperty(id,'fill-extrusion-color')!==color)map.setPaintProperty(id,'fill-extrusion-color',color);
+        const ids=ls.map(l=>l.id);
+        if(first&&ids.indexOf(id)>ids.indexOf(first.id))map.moveLayer(id,first.id);
       }
+      /* TomTom'un 3D binaları kapatılır: üst üste binip titremesin */
+      ls.forEach(l=>{if(l.type==='fill-extrusion'&&l.id!==id&&(!l.layout||l.layout.visibility!=='none'))map.setLayoutProperty(l.id,'visibility','none')});
 
       const set=(id,k,v)=>{try{if(map.getLayer(id)&&JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)}catch(e){}};
       (map.getStyle().layers||[]).forEach(l=>{
-        if(l.type==='fill-extrusion'&&l.id!=='osm-3d-buildings'){
-          set(l.id,'fill-extrusion-color',isNight?'#3a4558':'#d2c8b4');
-          set(l.id,'fill-extrusion-opacity',.92);
-          set(l.id,'fill-extrusion-height',['coalesce',['get','height'],12]);
-        }else if(l.id==='Buildings - Fill'){
+        if(l.id==='Buildings - Fill'){
           set(l.id,'fill-color',isNight?'#2a3242':'#d0c4ae');
           set(l.id,'fill-opacity',.85);
         }else if(l.id==='Buildings - Outline'){
@@ -746,8 +723,6 @@ body.nav.land #sheet #via-box{zoom:.55}
   }
   function firstSymbolId(){try{const L=map.getStyle().layers;let at=0;L.forEach((l,i)=>{if(l.type!=='symbol')at=i+1});return L[at]?L[at].id:undefined}catch(e){return undefined}}
   function applyBaseStyle(n){
-    if(activeProvider==='yandex'){curStyle=STYLE_YANDEX;map.setStyle(STYLE_YANDEX,{transformStyle:keepCustom,diff:false});return}
-    if(activeProvider==='yandex_sat'){curStyle=STYLE_YANDEX_SAT;map.setStyle(STYLE_YANDEX_SAT,{transformStyle:keepCustom,diff:false});return}
     const want=usedRaster?(n?STYLE_RASTER_NIGHT:STYLE_RASTER):(n?STYLE_NIGHT:STYLE_DAY);
     $('#map').classList.remove('dk');
     if(want===curStyle)return;
