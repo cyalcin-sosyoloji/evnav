@@ -621,6 +621,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     if(map.getMaxPitch()<70)map.setMaxPitch(70);
     (map.getStyle().layers||[]).forEach(l=>{
       const id=l.id,src=l['source-layer'];
+      if(l.source==='traffic')return;
       if(l.source==='route'&&l.type==='line'){if(!/cas|out|bg/i.test(id))set(id,'line-color','#2f8bff');return}
       if(l.type==='fill-extrusion'){set(id,'fill-extrusion-color',isNight?'#3a4558':'#e3d6bd');set(id,'fill-extrusion-opacity',.92);return}
       if(isNight)return;
@@ -6266,14 +6267,22 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     if(cons.length){const s=(S.trugo||[]).find(x=>x.rid===rid);if(s)s.connectors=cons}
   }
 
-  /* canlı trafik: vektör haritanın üstüne şeffaf TomTom akış karoları (route/done üstünde, istasyon ve radarların altında) */
+  /* canlı trafik: vektör haritanın üstüne TomTom vektör akış çizgileri (route/done üstünde, istasyon ve radarların altında) */
   function syncTrafficOverlay(){
     try{
       const id='traffic-layer',has=map.getLayer(id);
       if(!trafficOn){if(has)map.removeLayer(id);return}
-      if(!map.getSource('traffic'))map.addSource('traffic',{type:'raster',tiles:[TT_BASE+'/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=256'],tileSize:256,minzoom:10,maxzoom:18,attribution:'© TomTom'});
+      if(!map.getSource('traffic'))map.addSource('traffic',{type:'vector',tiles:[TT_BASE+'/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf'],minzoom:10,maxzoom:18,attribution:'© TomTom'});
       const before=['net-stations-layer','radars'].find(l=>map.getLayer(l));
-      if(!has){map.addLayer({id,type:'raster',source:'traffic',paint:{'raster-opacity':.9}},before);return}
+      if(!has){
+        /* traffic_level: anlık hız / serbest akış hızı (0–1); yoğun kesimler en üste çizilir */
+        const lv=['coalesce',['get','traffic_level'],1];
+        map.addLayer({id,type:'line',source:'traffic','source-layer':'Traffic flow',
+          layout:{'line-cap':'round','line-join':'round','line-sort-key':['-',1,lv]},
+          paint:{'line-color':['step',lv,'#8b0000',.15,'#e53935',.4,'#ff8f00',.65,'#ffd600',.85,'#2fc46b'],
+            'line-width':['interpolate',['exponential',1.4],['zoom'],10,1.6,14,4,18,9]}},before);
+        return;
+      }
       /* yalnızca sıra bozulduysa taşı (her taşıma yeni styledata üretir) */
       const o=map.getStyle().layers.map(l=>l.id),i=o.indexOf(id);
       if(i<o.indexOf('route')||i<o.indexOf('done')||(before&&i>o.indexOf(before)))map.moveLayer(id,before);
