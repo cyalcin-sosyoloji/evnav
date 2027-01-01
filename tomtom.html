@@ -584,9 +584,9 @@ body.nav.land #sheet #via-box{zoom:.55}
   /* TomTom vektör stilleri; yüklenemezse TomTom raster karolarına düşer. */
   /* TÜM harita katmanları TomTom'dan; anahtar Worker'da, istekler /tt üzerinden geçer */
   const TT_BASE='https://evnav-radar.cyalcin1965.workers.dev/tt';
-  /* gündüz/gece TomTom resim karoları (yazı katmanlarımız için glyphs gerekli) */
-  const ttRaster=m=>({version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{day:{type:'raster',tiles:[TT_BASE+'/map/1/tile/basic/'+m+'/{z}/{x}/{y}.png'],tileSize:256,maxzoom:22,attribution:'© TomTom'}},layers:[{id:'day',type:'raster',source:'day'}]});
-  const STYLE_DAY=ttRaster('main'),STYLE_NIGHT=ttRaster('night');
+  /* TomTom vektör sürüş stilleri; stil alınamazsa resim karosuna düşer */
+  const ttStyle=m=>TT_BASE+'/style/1/style/22.2.1-9?map=2/'+m;
+  const STYLE_DAY=ttStyle('basic_street-light-driving'),STYLE_NIGHT=ttStyle('basic_street-dark-driving');
   const STYLE_RASTER={version:8,sources:{day:{type:'raster',tiles:[TT_BASE+'/map/1/tile/basic/main/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© TomTom'}},layers:[{id:'day',type:'raster',source:'day'}]};
   let usedRaster=false,curStyle=night0?STYLE_NIGHT:STYLE_DAY;
   const map=new maplibregl.Map({container:'map',center:[35,39],zoom:5.2,attributionControl:{compact:true},style:curStyle});
@@ -692,6 +692,8 @@ body.nav.land #sheet #via-box{zoom:.55}
   map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();syncTrafficOverlay();boostRoads();roadLabels();igoLook()}});
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
+    /* tanı: TomTom isteği hata verirse durum kodu ve yolu ekrana yaz */
+    if(/\/tt\/(style|map)\//.test(String(er.url||er.message||'')))toast('Harita hatası '+(er.status||'')+' '+String(er.url||er.message).replace(/^.*\/tt\//,'').split('?')[0]);
     if(/\/tt\/traffic/.test(String(er.url||er.message||''))){toast(er.status==403?'TomTom anahtarı trafik için yetkili değil':er.status==429?'TomTom kotası doldu':'Trafik karoları yüklenemiyor');return}
     if(!usedRaster&&/\/tt\/(style|map)\/1\//.test(String(er.url||er.message||''))){
       usedRaster=true;curStyle=STYLE_RASTER;$('#map').classList.toggle('dk',!!isNight);
