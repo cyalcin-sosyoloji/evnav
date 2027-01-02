@@ -622,7 +622,7 @@ body.nav.land #sheet #via-box{zoom:.55}
   /* ---- iGO tarzı görünüm ---- */
   /* Renk düzenleri: 0 = varsayılan. Yeni tema için PALS'a ekle (yaklaşık Yandex Navi tonları) */
   const PALS=[{name:'Varsayılan'},{name:'Yandex',
-    day:{bg:'#f3f1ed',water:'#a5cdf5',green:'#cbe5b4',build:'#e4e0da',road:'#ffffff',rcase:'#d3cec6',major:'#ffd45c',mcase:'#e0ac32',moto:'#ffb347',ocase:'#d98a2b'},
+    day:{bg:'#f8f6f5',water:'#92d3fa',green:'#ccecb1',build:'#eaeaed',road:'#ccd2dd',rcase:'#f8f6f5',major:'#b3bccc',mcase:'#f8f6f5',moto:'#9eabc0',ocase:'#f8f6f5',text:'#272727',area:'#aeadc6',halo:'#ffffff'},
     night:{bg:'#222a36',water:'#15304d',green:'#243b33',build:'#2f3948',road:'#4a5568',rcase:'#1a212c',major:'#8a7445',mcase:'#3d3423',moto:'#a56f3c',ocase:'#46301c'}}];
   let pal=0;try{pal=(+localStorage.getItem('evnav_pal')||0)%PALS.length}catch(e){}
   function igoLook(){
@@ -642,6 +642,7 @@ body.nav.land #sheet #via-box{zoom:.55}
           const c=/casing/.test(id);
           set(id,'line-color',/motorway/.test(id)?(c?P.ocase:P.moto):/trunk|primary|major/.test(id)?(c?P.mcase:P.major):(c?P.rcase:P.road));
         }
+        else if(P.text&&l.type==='symbol'&&(src==='transportation_name'||src==='place')){set(id,'text-color',src==='place'?P.area:P.text);set(id,'text-halo-color',P.halo);set(id,'text-halo-width',1.5)}
         return;
       }
       if(l.source==='route'&&l.type==='line'){if(!/cas|out|bg/i.test(id))set(id,'line-color','#2f8bff');return}
