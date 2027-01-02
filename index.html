@@ -5451,7 +5451,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     function toggle(){
       if(W.on){W.on=false;W.t1=Date.now();map.easeTo({pitch:50,duration:800});if(!W.seg.some(l=>l.length>1))toast('Kayıtlı iz yok')}
       else{W={on:true,seg:[[]],d:0,t0:Date.now(),t1:0};toast('Yürüyüş kaydı başladı');freeStop();zoomed=false;F.drag=0;kf=null;rej=0}
-      save();draw();info();follow();
+      save();draw();info();follow();syncService();
     }
     function gpx(){
       const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="EVNav" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Yuruyus</name>'+
@@ -5459,7 +5459,7 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(window.AndroidBridge&&AndroidBridge.shareText){AndroidBridge.shareText(x);return}
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='yuruyus.gpx';document.body.append(a);a.click();a.remove();
     }
-    function onPos(g){
+    function walkPos(g){
       const acc=Math.max(3,g.coords.accuracy);if(acc>15)return;
       /* zıplama eleme + yumuşatma */
       const m=[g.coords.longitude,g.coords.latitude],t=g.timestamp||Date.now();let jumped=false;
@@ -5480,9 +5480,15 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(d>100)W.seg.push(l=[]);else W.d+=d;
       l.push(p);save();draw();info();
     }
-    navigator.geolocation&&navigator.geolocation.watchPosition(onPos,()=>{},{enableHighAccuracy:true,maximumAge:0});
+    navigator.geolocation&&navigator.geolocation.watchPosition(walkPos,()=>{},{enableHighAccuracy:true,maximumAge:0});
     /* Android servisi buraya besler: zaman milisaniye */
-    window.onNativeLocation=(lat,lon,accuracy,time)=>onPos({coords:{latitude:lat,longitude:lon,accuracy},timestamp:time});
+    window.onNativeLocation=(lat,lon,accuracy,time,speed,bearing)=>{
+      walkPos({coords:{latitude:lat,longitude:lon,accuracy},timestamp:time});
+      if(S.nav&&!S.sim&&Date.now()-time<10000)onPos([lon,lat],(speed||0)*3.6,bearing);
+    };
+    /* servis yalnız navigasyon veya yürüyüş sırasında açık kalsın */
+    window.syncService=()=>{try{window.AndroidBridge&&AndroidBridge.setLocationService&&AndroidBridge.setLocationService(!!(W.on||(S.nav&&!S.sim)))}catch(e){}};
+    syncService();
     const note=panel('bottom:calc(20px + env(safe-area-inset-bottom,0px))');let mk=null;
     const close=()=>{note.hidden=true;if(mk){mk.remove();mk=null}};
     function openNote(){
@@ -5786,13 +5792,13 @@ function viaHTML(r,viaRem){
     clearTimeout(resumeT);const r=cur();S.nav=true;S.sim=sim;S.idx=0;S.d=0;S.said={};S.off=0;S.follow=true;S.sv=null;S.z=null;S.lastCam=0;
     setNavUI(true);renderNav();car.setLngLat(r.pts[0]).addTo(map);
     Object.assign(S,{da:null,ta:0,vm:0,tf:performance.now(),snap:true,dh:null,dp:null,rt:null,jvK:null,tz:18.2,z:map.getZoom(),pt:map.getPitch(),cb:map.getBearing()});calcPad();cancelAnimationFrame(raf);tPrev=0;raf=requestAnimationFrame(frame);
-    say('Rota başlıyor.',2);
+    say('Rota başlıyor.',2);window.syncService&&syncService();
     try{lock=await navigator.wakeLock.request('screen')}catch{}
     if(sim){timer=setInterval(()=>{const r=cur();S.d=Math.min(S.d+16.7*S.mult*.2,r.dist-1);onPos(at(r,S.d),60*S.mult)},200)}
     else if(navigator.geolocation){watchId=navigator.geolocation.watchPosition(p=>onPos([p.coords.longitude,p.coords.latitude],(p.coords.speed||0)*3.6,p.coords.heading),()=>toast('Konum izni gerekli'),{enableHighAccuracy:true,maximumAge:0})}
   }
   function stopNav(msg){
-    S.nav=false;S.arrived=null;clearTimeout(resumeT);clearInterval(timer);if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;
+    S.nav=false;window.syncService&&syncService();S.arrived=null;clearTimeout(resumeT);clearInterval(timer);if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;
     try{lock&&lock.release()}catch{};cancelAnimationFrame(raf);car.remove();setNavUI(false);speechSynthesis&&speechSynthesis.cancel();
     if(msg){toast(msg);say(msg);clearAll()}else{renderPreview();fit()}
   }
@@ -5836,6 +5842,7 @@ function viaHTML(r,viaRem){
     carEl.firstChild.style.transform='scale('+Math.max(.5,Math.min(.9,.5+.1*(map.getZoom()-15))).toFixed(2)+')'; // araç zoom'a göre küçülür
   }
   function onPos(p,spd,head){
+    if(document.hidden&&S.nav){S.da=S.d;navTick()} /* ekran kapalıyken radar uyarıları */
     /* hareket halindeyken son gidiş yönünü sakla (rota isteği için) */
     if(!S.sim&&spd>8&&head!=null&&isFinite(head))S.hdg={h:Math.round(head)%360,p,t:Date.now()};
     const r=cur(),nt=performance.now();
