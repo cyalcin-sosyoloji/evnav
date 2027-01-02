@@ -5448,7 +5448,9 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(S.nav||document.hidden||!note.hidden||F.hold||Date.now()-F.drag<=15000)return;
       map.easeTo(zoomed?{center:here,pitch:0,bearing:0,duration:900}:{center:here,zoom:18.5,pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:1500});zoomed=true;
     }
+    const native=n=>{try{window.AndroidBridge&&AndroidBridge[n]&&AndroidBridge[n]()}catch(e){}};
     function toggle(){
+      native(W.on?'stopWalkTracking':'startWalkTracking');
       if(W.on){W.on=false;W.t1=Date.now();map.easeTo({pitch:50,duration:800});if(!W.seg.some(l=>l.length>1))toast('Kayıtlı iz yok')}
       else{W={on:true,seg:[[]],d:0,t0:Date.now(),t1:0};toast('Yürüyüş kaydı başladı');freeStop();zoomed=false;F.drag=0;kf=null;rej=0}
       save();draw();info();follow();syncService();
@@ -5456,6 +5458,12 @@ body.nav.land #sheet #via-box{zoom:.55}
     function gpx(){
       const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="EVNav" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Yuruyus</name>'+
         W.seg.filter(l=>l.length>1).map(l=>'<trkseg>'+l.map(q=>'<trkpt lat="'+q[1].toFixed(6)+'" lon="'+q[0].toFixed(6)+'"><time>'+new Date(q[2]).toISOString()+'</time></trkpt>').join('')+'</trkseg>').join('')+'</trk></gpx>';
+      if(window.AndroidBridge&&AndroidBridge.saveGpx){
+        const name='yuruyus-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.gpx';
+        try{const res=JSON.parse(AndroidBridge.saveGpx(name,x));
+          if(res.ok){toast('Kaydedildi: '+res.location+'/'+res.name,5000);return}
+          toast('Kaydedilemedi: '+(res.error||'hata'))}catch(e){toast('Kaydedilemedi')}
+      }
       if(window.AndroidBridge&&AndroidBridge.shareText){AndroidBridge.shareText(x);return}
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='yuruyus.gpx';document.body.append(a);a.click();a.remove();
     }
@@ -5489,6 +5497,8 @@ body.nav.land #sheet #via-box{zoom:.55}
     /* servis yalnız navigasyon veya yürüyüş sırasında açık kalsın */
     window.syncService=()=>{try{window.AndroidBridge&&AndroidBridge.setLocationService&&AndroidBridge.setLocationService(!!(W.on||(S.nav&&!S.sim)))}catch(e){}};
     syncService();
+    window.onWalkServiceStopped=()=>{if(W.on)toggle()};
+    if(W.on)native('startWalkTracking');
     const note=panel('bottom:calc(20px + env(safe-area-inset-bottom,0px))');let mk=null;
     const close=()=>{note.hidden=true;if(mk){mk.remove();mk=null}};
     function openNote(){
