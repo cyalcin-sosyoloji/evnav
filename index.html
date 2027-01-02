@@ -5414,10 +5414,18 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(W.on)btn(box,'Bitir',toggle);
       else{btn(box,'GPX',gpx);btn(box,'Sil',()=>{W={on:false,seg:[[]],d:0,t0:0,t1:0};save();draw();info()})}
     }
+    let here=null,zoomed=false,dot=null;
+    function follow(){
+      if(!W.on||!here){if(dot){dot.remove();dot=null}return}
+      if(!dot){const e=document.createElement('div');e.style.cssText='width:18px;height:18px;border-radius:50%;background:#ff7a00;border:3px solid #fff;box-shadow:0 0 8px #0008';dot=new maplibregl.Marker({element:e}).setLngLat(here).addTo(map)}
+      else dot.setLngLat(here);
+      if(S.nav||document.hidden||!note.hidden||F.hold||Date.now()-F.drag<=15000)return;
+      map.easeTo(zoomed?{center:here,duration:900}:{center:here,zoom:17.5,pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:1500});zoomed=true;
+    }
     function toggle(){
       if(W.on){W.on=false;W.t1=Date.now();if(!W.seg.some(l=>l.length>1))toast('Kayıtlı iz yok')}
-      else{W={on:true,seg:[[]],d:0,t0:Date.now(),t1:0};toast('Yürüyüş kaydı başladı')}
-      save();draw();info();
+      else{W={on:true,seg:[[]],d:0,t0:Date.now(),t1:0};toast('Yürüyüş kaydı başladı');freeStop();zoomed=false;F.drag=0}
+      save();draw();info();follow();
     }
     function gpx(){
       const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="EVNav" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Yuruyus</name>'+
@@ -5426,7 +5434,10 @@ body.nav.land #sheet #via-box{zoom:.55}
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='yuruyus.gpx';document.body.append(a);a.click();a.remove();
     }
     navigator.geolocation&&navigator.geolocation.watchPosition(g=>{
-      if(!W.on||g.coords.accuracy>20)return;
+      if(g.coords.accuracy>20)return;
+      here=[g.coords.longitude,g.coords.latitude];
+      if(!W.on)return;
+      follow();
       const p=[g.coords.longitude,g.coords.latitude,g.timestamp||Date.now()];
       let l=W.seg[W.seg.length-1];const q=l[l.length-1],d=q?hav(q,p):0;
       if(q&&d<4)return;
