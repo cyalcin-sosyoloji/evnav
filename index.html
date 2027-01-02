@@ -5446,7 +5446,7 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(!dot){const e=document.createElement('div');e.style.cssText='width:18px;height:18px;border-radius:50%;background:#ff7a00;border:3px solid #fff;box-shadow:0 0 8px #0008';dot=new maplibregl.Marker({element:e}).setLngLat(here).addTo(map)}
       else dot.setLngLat(here);
       if(S.nav||document.hidden||!note.hidden||F.hold||Date.now()-F.drag<=15000)return;
-      map.easeTo(zoomed?{center:here,pitch:0,bearing:0,duration:900}:{center:here,zoom:17.5,pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:1500});zoomed=true;
+      map.easeTo(zoomed?{center:here,pitch:0,bearing:0,duration:900}:{center:here,zoom:18.5,pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:1500});zoomed=true;
     }
     function toggle(){
       if(W.on){W.on=false;W.t1=Date.now();map.easeTo({pitch:50,duration:800});if(!W.seg.some(l=>l.length>1))toast('Kayıtlı iz yok')}
