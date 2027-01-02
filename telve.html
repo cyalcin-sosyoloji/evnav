@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Telve: kahve falı</title>
+<meta name="claude:search" content="Türk kahvesi falı uygulaması. Fincan kamerayla okunur, semboller listelenir ve iki karede görülenler geleneksel anlamlarıyla yorumlanır. Eğlence amaçlıdır.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f7f9fc;--ink:#2a1a12;--blue:#1d4e9e;--card:#fff;--red:#a8322a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b120e;--ink:#f2e9e1;--blue:#8db4f0;--card:#281c16;--red:#f08a7e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1b120e;--ink:#f2e9e1;--blue:#8db4f0;--card:#281c16;--red:#f08a7e}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.05rem/1.5 Alegreya,Georgia,serif}
+main{max-width:32rem;margin:auto;padding:1.5rem 1rem}
+h1{color:var(--blue);font-size:2.4rem;margin:0;border-bottom:6px double var(--blue)}
+label{display:block;background:var(--card);border:1px solid var(--blue);border-radius:2rem 2rem 50% 50%/2rem 2rem 2.5rem 2.5rem;padding:1rem;margin:1rem 0;text-align:center}
+input{max-width:100%;color:var(--ink)}
+button{width:100%;padding:.8rem;font:700 1.1rem Alegreya,Georgia,serif;background:var(--blue);color:var(--bg);border:0;border-radius:.5rem}
+button:disabled{opacity:.5}
+li{margin:.3rem 0}
+#msg{color:var(--red)}
+small{display:block;margin-top:2rem}
+video{width:100%;border-radius:50%;aspect-ratio:1;object-fit:cover;border:6px double var(--blue);box-sizing:border-box}
+video[hidden],button[hidden]{display:none}
+button{margin-top:.5rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Telve</h1>
+<p>Fincanın içini kameraya gösterin ve "Oku"ya basın. İki ayrı karede görülen semboller kesinleşir.</p>
+<video id="v" autoplay playsinline muted hidden></video>
+<button id="cam">Kamerayı aç</button>
+<button id="go" hidden disabled>Bu kareyi oku</button>
+<label>Canlı kamera açılmazsa fotoğraf çekin<br><input type="file" id="f" accept="image/*" capture="environment"></label>
+<p id="msg" role="status"></p>
+<div id="out"></div>
+<small>Eğlence amaçlıdır. Sağlık, ölüm veya para kararlarıyla ilgili bir şey söylemez. Yeni fincan için sayfayı yenileyin.</small>
+</main>
+<script>
+const M={"kuş":"Bir haber yolda.","balık":"Kısmet ve bolluk var.","yol":"Bir yolculuk ya da yeni bir dönem görünüyor.","yüzük":"Bir söz, bir bağlılık var.","anahtar":"Bir kapı açılıyor, fırsat var.","ağaç":"Aile ve büyüme öne çıkıyor.","yılan":"Gizli bir rakibe işaret sayılır.","dağ":"Aşılacak bir engel var."};
+const Y={"ağız":"Yakın zamanda","orta":"İlerleyen günlerde","dip":"Geçmişten ya da içinizden"};
+const $=id=>document.getElementById(id);
+const PROMPT='Görsel bir Türk kahvesi falı fincanının içi (veya tabağı) olmalı. Telvede YALNIZCA net seçilen şekilleri işaretle; emin değilsen yazma, uydurma. İzinli semboller: '+Object.keys(M).join(", ")+'. Konum: ağız, orta veya dip. Yorum yapma. Yalnızca JSON döndür: {"fincan":true,"semboller":[{"s":"kuş","k":"ağız"}]}. Fincan değilse {"fincan":false,"semboller":[]}.';
+let sample,stream,busy=false,n=0;
+const seen=new Map();
+const ready=()=>{$("go").disabled=!sample||busy;$("f").disabled=!sample||busy};
+(async()=>{
+  sample=window.claude?await window.claude.use("sample"):null;
+  const l=sample?await sample.limits().catch(()=>null):null;
+  if(!l||!l.images){sample=null;$("msg").textContent="Bu görünümde fotoğraf okunamıyor. Sayfayı Claude içinde açın."}
+  ready();
+})();
+$("cam").onclick=async()=>{
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    $("v").srcObject=stream;$("v").hidden=$("go").hidden=false;$("cam").hidden=true;
+  }catch(e){$("msg").textContent="Canlı kamera burada açılamıyor. Sayfayı telefon tarayıcısında deneyin ya da aşağıdan fotoğraf çekin."}
+};
+addEventListener("pagehide",()=>stream&&stream.getTracks().forEach(t=>t.stop()));
+async function read(f){
+  const r=await sample.json(PROMPT,{images:f,cache:false});
+  if(!r||r.fincan!==true)throw{code:"nocup"};
+  return new Set((r.semboller||[]).filter(x=>Object.hasOwn(M,x.s)&&Object.hasOwn(Y,x.k)).map(x=>x.s+"|"+x.k));
+}
+function add(tag,text){const e=document.createElement(tag);e.textContent=text;$("out").append(e);return e}
+function list(title,items,fn){
+  add("h3",title);const u=add("ul","");
+  (items.length?items.map(fn):["Net sembol yok"]).forEach(t=>{const li=document.createElement("li");li.textContent=t;u.append(li)});
+}
+const name=x=>{const [s,k]=x.split("|");return s+" ("+k+")"};
+async function handle(img){
+  busy=true;ready();$("msg").textContent="Telveye bakılıyor…";
+  try{
+    const x=await read(img);n++;
+    x.forEach(i=>seen.set(i,(seen.get(i)||0)+1));
+    $("msg").textContent=x.size?"":"Bu karede net sembol yok.";
+    $("out").textContent="";
+    list("Bulunanlar ("+n+" okuma)",[...seen],([i,c])=>name(i)+(c>1?", kesin":", doğrulanmadı"));
+    const ok=[...seen].filter(([,c])=>c>1).map(([i])=>i);
+    if(ok.length)list("Falınız",ok,i=>{const [s,k]=i.split("|");return Y[k]+": "+M[s]});
+  }catch(e){
+    $("msg").textContent=e.code==="nocup"?"Karede fincan görünmüyor.":e.code==="not_granted"?"Claude izni verilmediği için okuma yapılamıyor.":e.code==="rate_limited"?"Kullanım sınırına takıldı. Biraz sonra tekrar deneyin.":"Okuma tamamlanamadı. Tekrar deneyin.";
+  }
+  busy=false;ready();
+}
+$("go").onclick=()=>{
+  const v=$("v");if(!v.videoWidth)return;
+  const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext("2d").drawImage(v,0,0);c.toBlob(b=>b&&handle(b),"image/jpeg",.9);
+};
+$("f").onchange=()=>{const f=$("f").files[0];$("f").value="";if(f)handle(f)};
+</script>
+</body>
+</html>
