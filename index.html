@@ -123,22 +123,6 @@
     .ev.trugo{width:42px;height:20px;border-radius:6px;background:#1e88e5;color:#fff;font-weight:700;font-size:10px;display:grid;place-items:center;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 8px #1e88e566}
 
     /* ======== Modern tema: tipografi, cam kartlar, yay animasyonlu panel ======== */
-@font-face {
-      font-family: Inter;
-      font-style: normal;
-      font-display: swap;
-      font-weight: 100 900;
-      src: url(fonts/inter-latin-ext-wght-normal.woff2) format('woff2-variations');
-      unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
-    }
-    @font-face {
-      font-family: Inter;
-      font-style: normal;
-      font-display: swap;
-      font-weight: 100 900;
-      src: url(fonts/inter-latin-wght-normal.woff2) format('woff2-variations');
-      unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-    }
     :root{--gl:rgba(27,28,32,.7);--gb:rgba(255,255,255,.12);--r-lg:22px;--r-md:16px;--r-sm:12px;--shd1:0 4px 16px rgba(0,0,0,.22);--shd2:0 10px 34px rgba(0,0,0,.34);--font:Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif}
     body.light{--gl:rgba(255,255,255,.76);--gb:rgba(0,0,0,.07);--shd1:0 4px 16px rgba(20,24,40,.12);--shd2:0 10px 34px rgba(20,24,40,.2)}
     html,body,button,input,textarea{font-family:var(--font)}
@@ -399,6 +383,7 @@ body.nav.land #sheet #via-box{zoom:.55}
 </style>
 </head>
 <body>
+<script>(function(){var h=new Date().getHours();if(h>=7&&h<19)document.body.classList.add('light')})()</script>
 <div id="map"></div>
 <div id="top">
   <input id="q" placeholder="Nereye gidiyoruz? (Ev, İş veya Adres)" autocomplete="off">
@@ -432,6 +417,8 @@ body.nav.land #sheet #via-box{zoom:.55}
   <textarea id="fbk-t" spellcheck="false"></textarea>
   <div class="fr"><button data-act="fbk-copy">Kopyala</button><button data-act="fbk-share">Paylaş</button><button data-act="fbk-paste">Yapıştır</button></div>
   <div class="fr"><button class="p" data-act="fbk-import">İçe aktar (birleştir)</button><button data-act="fbk-show">Mevcut listeyi göster</button></div>
+  <div class="mu" style="font-size:12px;margin-top:4px;font-weight:600">☁️ GitHub Gist Senkronizasyonu</div>
+  <div class="fr"><button data-act="fbk-sync-push">Buluta kaydet</button><button data-act="fbk-sync-pull">Buluttan getir</button><button data-act="fbk-sync-reset" style="flex:.6">Token sil</button></div>
   <div id="fbk-s" class="mu" style="font-size:12px"></div>
 </div></div>
 <div id="vsel" class="card" hidden><b>Sesli yönlendirme sesi</b><button data-act="vg" data-g="f">👩 Kadın</button><button data-act="vg" data-g="m">👨 Erkek</button></div>
@@ -534,8 +521,11 @@ body.nav.land #sheet #via-box{zoom:.55}
     const res=$('#res');
     let html='<div style="padding:6px 12px;font-size:12px;font-weight:600;color:var(--mu);">Hızlı Erişim (Ev/İş için uzun basarak güncelleyin)</div>';
     html+=defaults.map(d=>{
-      const saved=localStorage.getItem('evnav_'+d.isDef);
-      return `<button data-act="quick" data-type="${d.isDef}" data-saved="${saved?1:0}" title="Uzun basarak güncelleyin">${d.name} ${saved?'('+JSON.parse(saved).name+')':'- Tıkla Konum Ata'}</button>`;
+      let savedObj=null;
+      try{savedObj=JSON.parse(localStorage.getItem('evnav_'+d.isDef)||'null')}catch(e){}
+      const label=savedObj&&savedObj.name?String(savedObj.name):'';
+      const showLabel=label&&label!==d.name?' ('+esc(label)+')':'';
+      return `<button data-act="quick" data-type="${d.isDef}" data-saved="${savedObj?1:0}" title="Uzun basarak güncelleyin">${d.name}${savedObj?showLabel:' - Tıkla Konum Ata'}</button>`;
     }).join('');
     html+='<button data-act="fav-backup">💾 Favorileri yedekle / içe aktar</button>';
     if(favs.length){
@@ -625,6 +615,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     day:{bg:'#f8f6f5',water:'#92d3fa',green:'#ccecb1',build:'#eaeaed',road:'#ccd2dd',rcase:'#f8f6f5',major:'#b3bccc',mcase:'#f8f6f5',moto:'#9eabc0',ocase:'#f8f6f5',text:'#272727',area:'#aeadc6',halo:'#ffffff'},
     night:{bg:'#222a36',water:'#15304d',green:'#243b33',build:'#2f3948',road:'#4a5568',rcase:'#1a212c',major:'#8a7445',mcase:'#3d3423',moto:'#a56f3c',ocase:'#46301c'}}];
   let pal=0;try{pal=(+localStorage.getItem('evnav_pal')||0)%PALS.length}catch(e){}
+  let _styledKey='',_styling=false,_autoZoomed=false,_userMoved=false,_pendingFly=null,_mapReady=false;
   function igoLook(){
     if(usedRaster)return;
     const set=(id,k,v)=>{try{if(JSON.stringify(map.getPaintProperty(id,k))!==JSON.stringify(v))map.setPaintProperty(id,k,v)}catch(e){}};
@@ -672,7 +663,22 @@ body.nav.land #sheet #via-box{zoom:.55}
       });
     }catch(e){}
   }
-  setInterval(roadLabels,1000);
+  function applyStyleTweaks(){
+    if(_styling||!map.isStyleLoaded())return;
+    _styling=true;
+    try{
+      ensureRouteLayers();
+      if(typeof ensureExtraLayers==='function')ensureExtraLayers();
+      if(typeof syncJam==='function')syncJam();
+      const key=curStyle+'|'+pal+'|'+!!isNight+'|'+usedRaster;
+      if(_styledKey!==key){
+        _styledKey=key;
+        boostRoads();
+        roadLabels();
+        igoLook();
+      }
+    }finally{_styling=false}
+  }
   function boostRoads(){
     try{
       if(usedRaster)return;
@@ -693,40 +699,44 @@ body.nav.land #sheet #via-box{zoom:.55}
     const want=usedRaster?STYLE_RASTER:(n?STYLE_NIGHT:STYLE_DAY);
     $('#map').classList.toggle('dk',!!n&&usedRaster);
     if(want===curStyle)return;
-    curStyle=want;map.setStyle(want,{transformStyle:keepCustom});
+    curStyle=want;_styledKey='';map.setStyle(want,{transformStyle:keepCustom});
   }
   function nextPal(){
     if(usedRaster)return toast('Klasik haritada renk değişmez');
     pal=(pal+1)%PALS.length;try{localStorage.setItem('evnav_pal',pal)}catch(e){}
-    map.setStyle(curStyle,{transformStyle:keepCustom});toast('Harita: '+PALS[pal].name);
+    _styledKey='';map.setStyle(curStyle,{transformStyle:keepCustom});toast('Harita: '+PALS[pal].name);
   }
   document.getElementById('pal').onclick=nextPal;
   const carEl=document.createElement('div');carEl.className='car';carEl.innerHTML='<svg viewBox="0 0 48 110" xmlns="http://www.w3.org/2000/svg"><g fill="#111" stroke="#fff" stroke-width="1"><rect x="1.500" y="18" width="7" height="17" rx="3"/><rect x="39.500" y="18" width="7" height="17" rx="3"/><rect x="1.500" y="76" width="7" height="17" rx="3"/><rect x="39.500" y="76" width="7" height="17" rx="3"/></g><path d="M5 22Q5 3 24 3Q43 3 43 22V98Q43 107 34 107H14Q5 107 5 98Z" fill="#e6e9ee" stroke="#1b1c20" stroke-width="2"/><path d="M13 12Q24 8 35 12M14 18Q24 15 34 18" fill="none" stroke="#b7bcc5" stroke-width="1.500"/><path d="M11 37Q24 31 37 37L39.500 52H8.500Z" fill="#1b1c20"/><rect x="11" y="53" width="26" height="31" rx="4" fill="#cfd4db"/><path d="M11.500 55V82M36.500 55V82" stroke="#7d838d" stroke-width="2"/><path d="M9.500 86H38.500L36 96Q24 99 12 96Z" fill="#1b1c20"/><rect x="9" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="29" y="5.500" width="10" height="2.500" rx="1.200" fill="#fff4b0"/><rect x="10" y="102" width="28" height="2.500" rx="1.200" fill="#ff4d4d"/><ellipse cx="3" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><ellipse cx="45" cy="40" rx="3" ry="4.500" fill="#e6e9ee" stroke="#1b1c20" stroke-width="1.500"/><path d="M20 14h8" stroke="#ffd21f" stroke-width="2" stroke-linecap="round"/><g><rect x="11" y="53" width="26" height="31" rx="4" fill="#111"/><text x="24" y="74" font-family="system-ui,sans-serif" font-weight="900" font-size="16" text-anchor="middle" fill="#ffd21f">CY</text></g></svg>';
   const car=new maplibregl.Marker({element:carEl,rotationAlignment:'map',pitchAlignment:'viewport'});
-  let isNight;
+  let isNight=night0;
   function setTheme(n){isNight=n;document.body.classList.toggle('light',!n);$('#tb').innerHTML=n?IC.sun:IC.moon;applyBaseStyle(n)}
+  document.body.classList.toggle('light',!night0);$('#tb').innerHTML=night0?IC.sun:IC.moon;
   const FC=f=>({type:'FeatureCollection',features:f});
   map.on('load',()=>{
+    _mapReady=true;
     try{const at=document.querySelector('.maplibregl-ctrl-attrib');if(at){at.removeAttribute('open');at.classList.remove('maplibregl-compact-show')}}catch(e){}
-    ensureRouteLayers();
     map.on('click','alts',e=>{const i=e.features[0].properties.i;selectRoute(+i)});
     setTheme(night0);
+    applyStyleTweaks();
+    if(_pendingFly){const p=_pendingFly;_pendingFly=null;_autoZoomed=true;map.flyTo({center:p,zoom:13.5,duration:900,essential:true})}
     astorReady.then(()=>{
       applyAstor(cachedAstor());
       refreshAstor().then(l=>{ if(l) applyAstor(l); });
     });
-    locate(true);
+    if(!S.me&&!_autoZoomed)locate(true);
   });
-  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureRouteLayers();syncJam();boostRoads();roadLabels();igoLook()}});
+  map.on('styledata',applyStyleTweaks);
   map.on('error',e=>{
     const er=e&&e.error;if(!er)return;
     if(/api\.tomtom\.com\/traffic/.test(String(er.url||er.message||''))){toast(er.status==403?'TomTom anahtarı trafik için yetkili değil':er.status==429?'TomTom kotası doldu':'Trafik karoları yüklenemiyor');return}
     if(!usedRaster&&/openfreemap\.org\/styles\//.test(String(er.url||er.message||''))){
-      usedRaster=true;curStyle=STYLE_RASTER;$('#map').classList.toggle('dk',!!isNight);
+      usedRaster=true;curStyle=STYLE_RASTER;_styledKey='';$('#map').classList.toggle('dk',!!isNight);
       map.setStyle(STYLE_RASTER,{transformStyle:keepCustom});toast('Vektör harita yüklenemedi, klasik harita kullanılıyor');return;
     }
     if(/tile|Failed to fetch|NetworkError/i.test(String(er.message)))toast('Harita karoları yüklenemiyor (ağ/engel)');
   });
+  ['dragstart','zoomstart'].forEach(ev=>map.on(ev,e=>{if(e.originalEvent)_userMoved=true}));
   map.on('dragstart',e=>{if(S.nav&&e.originalEvent){S.follow=false;$('#rc').hidden=false}});
   /* Navigasyonda dokunma = kamera takibi durur (zoom/döndürme/sürükleme çalışır); bırakınca 5 sn sonra konuma geri odaklanır */
   let resumeT=0;
@@ -1036,7 +1046,17 @@ body.nav.land #sheet #via-box{zoom:.55}
   })();
 
   let meMk;
-  function setMe(p,fly){S.me=p;S.pickMode=false;if(!meMk){const el=document.createElement('div');el.style.cssText='width:16px;height:16px;border-radius:50%;background:#4a86ff;border:3px solid #fff;box-shadow:0 0 0 6px #4a86ff44';meMk=new maplibregl.Marker({element:el})}meMk.setLngLat(p).addTo(map);if(fly)map.flyTo({center:p,zoom:13})}
+  function setMe(p,fly){
+    S.me=p;S.pickMode=false;
+    if(!meMk){const el=document.createElement('div');el.style.cssText='width:16px;height:16px;border-radius:50%;background:#4a86ff;border:3px solid #fff;box-shadow:0 0 0 6px #4a86ff44';meMk=new maplibregl.Marker({element:el})}
+    meMk.setLngLat(p).addTo(map);
+    if(fly){
+      if(!_mapReady){_pendingFly=p}
+      else{_pendingFly=null;_autoZoomed=true;map.flyTo({center:p,zoom:13.5,duration:900,essential:true})}
+    }
+  }
+  /* Açılışta harita yüklenmesini beklemeden konumu paralel iste */
+  setTimeout(()=>{if(!S.me&&!_autoZoomed)locate(true)},0);
   function locate(fly){return new Promise(res=>{
     if(window.AndroidBridge && typeof window.AndroidBridge.getDeviceLocation === 'function'){
       try{
@@ -1232,6 +1252,25 @@ body.nav.land #sheet #via-box{zoom:.55}
     const viaDist = viaIndex>0 ? cum[viaIndex] : null;
     return {pts,mans,cum,dist:cum[cum.length-1],time:t.summary.time,ch:[],viaIndex,viaDist};
   }
+  function osrmType(mn){
+    const t=mn.type||'',md=mn.modifier||'';
+    if(t==='arrive')return 4;
+    if(t==='depart')return 1;
+    if(t==='roundabout'||t==='rotary'||t==='roundabout turn')return 26;
+    if(t==='exit roundabout'||t==='exit rotary')return 27;
+    if(t==='merge')return md.includes('left')?38:md.includes('right')?37:25;
+    if(t==='on ramp')return md.includes('left')?19:md.includes('right')?18:17;
+    if(t==='off ramp')return md.includes('left')?21:md.includes('right')?20:17;
+    if(t==='fork')return md.includes('left')?24:md.includes('right')?23:22;
+    if(md==='uturn')return t.includes('right')?13:12;
+    if(md==='sharp right')return 11;
+    if(md==='right')return 10;
+    if(md==='slight right')return 9;
+    if(md==='sharp left')return 14;
+    if(md==='left')return 15;
+    if(md==='slight left')return 16;
+    return 8;
+  }
   function buildFromOsrm(j){
     const route = j.routes[0];
     const pts = route.geometry.coordinates;
@@ -1243,13 +1282,19 @@ body.nav.land #sheet #via-box{zoom:.55}
     let ptIdx = 0;
     (route.legs || []).forEach(leg => {
       (leg.steps || []).forEach(step => {
-        mans.push({
-          instruction: step.maneuver.instruction || (step.name ? step.name + ' yönüne ilerleyin' : 'Devam edin'),
-          type: 1,
-          idx: ptIdx
-        });
-        if(step.geometry && step.geometry.coordinates){
-          ptIdx += step.geometry.coordinates.length;
+        const mn = step.maneuver || {};
+        const type = osrmType(mn);
+        const mObj = { type, idx: Math.min(ptIdx, Math.max(0, pts.length - 1)) };
+        if(mn.exit) mObj.roundabout_exit_count = mn.exit;
+        let inst = mn.instruction;
+        if(!inst){
+          inst = (typeof VA === 'function') ? cap(VA(mObj)) : 'Devam edin';
+          if(step.name && type !== 4 && type !== 27) inst = step.name + ' yönüne ' + inst.toLocaleLowerCase('tr-TR');
+        }
+        mObj.instruction = inst;
+        mans.push(mObj);
+        if(step.geometry && Array.isArray(step.geometry.coordinates) && step.geometry.coordinates.length){
+          ptIdx += Math.max(0, step.geometry.coordinates.length - 1);
         }
       });
     });
@@ -1297,6 +1342,7 @@ body.nav.land #sheet #via-box{zoom:.55}
       S.start=o;S.viaName=null;S.activeViaStation=null;S.viaReached=false;
       S.routes=await getRoutes([o,S.dest],true);
       S.sel=0;
+      syncGPS();
       drawRoutes();
       fit();
       placeCh(cur());
@@ -1334,7 +1380,8 @@ body.nav.land #sheet #via-box{zoom:.55}
   }
 
   /* ---------- Kesintisiz Yerleşik Seed Veritabanı + Canlı Arka Plan Güncelleme ---------- */
-  const DEFAULT_ASTOR_SEED = JSON.parse(atob(
+  const decodeB64Utf8=b64=>{const bin=atob(b64),bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder('utf-8').decode(bytes)};
+  const DEFAULT_ASTOR_SEED = JSON.parse(decodeB64Utf8(
   "WwogIHsKICAgICJpZCI6ICI0ZTk3MTRhNi0xMmNmLTRmOGEtYjI3OS0yMmM4NGVlNWQ1NmEiLAog" +
   "ICAgIm5hbWUiOiAiQWNlciBDYXZlIEhvdGVsIiwKICAgICJsYXQiOiAzOC42MjM5MTc3MTk1MzQ2" +
   "OCwKICAgICJsb24iOiAzNC44NjQ3Mzc1NjM0MzI3MjYsCiAgICAiYWRkcmVzcyI6ICJIw7xzZXlp" +
@@ -4961,8 +5008,8 @@ body.nav.land #sheet #via-box{zoom:.55}
       const id=s.locationId||s.id||(lat+','+lon);
       if(!map[id])map[id]={id,name:s.locationName||s.displayName||s.name||'Astor Şarj',lat,lon,address:s.address||'',connectors:[],isAstor:true};
       const cs=conList(s);
-      if(cs.length)cs.forEach(c=>map[id].connectors.push({power:cPower(c),status:cStatus(c),price:c.price??c.pricePerKwh??c.unitPrice??s.price??null,transaction:c.transaction||null}));
-      else if(cStatus(s)||s.power||s.maxPower)map[id].connectors.push({power:cPower(s),status:cStatus(s),transaction:s.transaction||null});
+      if(cs.length)cs.forEach(c=>map[id].connectors.push({power:cPower(c),status:cStatus(c),price:c.price??c.pricePerKwh??c.unitPrice??c.tariff?.energyPrice??s.price??null,transaction:c.transaction||null}));
+      else if(cStatus(s)||s.power||s.maxPower)map[id].connectors.push({power:cPower(s),status:cStatus(s),price:s.price??s.pricePerKwh??s.unitPrice??s.tariff?.energyPrice??null,transaction:s.transaction||null});
     });
     AS.withCon=Object.values(map).filter(x=>x.connectors.length).length;
     return Object.values(map);
@@ -5150,8 +5197,16 @@ body.nav.land #sheet #via-box{zoom:.55}
     });
   }
   async function saveAstor(list,ts){try{keepOldSockets(list)}catch(e){}ASTMEM=list;AS.ts=ts;try{await idbSet('astor',{list,ts})}catch{}}
-  /* Kaynak sırası: canlı veri > tarayıcı kaydı > yerleşik liste */
+  /* Kaynak sırası: canlı veri > astor-seed.json > tarayıcı kaydı > yerleşik liste */
   let FILE_LIST=null,FILE_TS=0;
+  if(!window.AndroidBridge&&location.protocol.startsWith('http')){
+    fetch('astor-seed.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+      if(d&&Array.isArray(d.list)&&d.list.length>=20){
+        FILE_LIST=d.list;FILE_TS=d.ts||0;
+        if(!AS.live)applyAstor(FILE_LIST);
+      }
+    }).catch(()=>{});
+  }
   function cachedAstor(){if(AS.live&&ASTMEM)return ASTMEM;return FILE_LIST||ASTMEM||DEFAULT_ASTOR_SEED}
   function dataTs(){return AS.live?AS.ts:(FILE_LIST?FILE_TS:AS.ts)}
   function astorAge(){const t=dataTs();return t?fmtAge(Date.now()-t):'eski veri'}
@@ -5213,7 +5268,8 @@ body.nav.land #sheet #via-box{zoom:.55}
   const cardClass = c => c.isAstor ? 'astor-card' : (c.isTrugo ? 'trugo-card' : '');
   const btnClass = c => c.isAstor ? 'astor-btn' : (c.isTrugo ? 'trugo-btn' : '');
 
-  function renderInitialAstorMarkers(){
+  let _netSig='';
+  function renderInitialAstorMarkers(force){
     if(S.routes && S.routes.length > 0) {
       setNetStationsVisible(false);
       return;
@@ -5224,11 +5280,15 @@ body.nav.land #sheet #via-box{zoom:.55}
     const list = [...astors, ...trugos];
     const s = map.getSource && map.getSource('net-stations');
     if(s){
-      s.setData(FC(list.map(c=>({
-        type: 'Feature',
-        properties: { id: c.id, network: c.isAstor ? 'astor' : 'trugo' },
-        geometry: { type: 'Point', coordinates: [c.lon, c.lat] }
-      }))));
+      const sig=astors.length+':'+trugos.length+':'+(dataTs()||0)+':'+(typeof TR!=='undefined'?TR.ts||0:0)+':'+(astors[0]?astors[0].id:'');
+      if(force||sig!==_netSig){
+        _netSig=sig;
+        s.setData(FC(list.map(c=>({
+          type: 'Feature',
+          properties: { id: c.id, network: c.isAstor ? 'astor' : 'trugo' },
+          geometry: { type: 'Point', coordinates: [c.lon, c.lat] }
+        }))));
+      }
     }
     setNetStationsVisible(true);
   }
@@ -5278,7 +5338,7 @@ body.nav.land #sheet #via-box{zoom:.55}
       el.textContent=ast?'ASTOR':tru?'TRUGO':'⚡';
       el.onclick=ev=>{
         ev.stopPropagation();
-        new maplibregl.Popup({offset:16}).setLngLat([c.lon,c.lat]).setHTML(`<b>${cardTitle(c)}</b> ${ast?'<br><b style="color:#ff7a00;">⚡ Resmi Astor Şarj (Sağda)</b>':''}${tru?'<br><b style="color:#1e88e5;">⚡ Trugo Şarj (Sağda)</b><div class="trd" data-trid="'+esc(String(c.rid||c.id))+'" style="font-size:11px;color:#888">Canlı detay yükleniyor…</div>':''}<br>${getFullSocketDetail(c)}<br><div style="display:flex;gap:6px;margin-top:6px;"><button class="${ast?'astor-pbtn':(tru?'trugo-pbtn':'')}" style="flex:1;" data-act="via" data-id="${c.id}">Durak ekle</button><button class="btn" style="flex:1;font-size:12px;" data-act="goto-st" data-id="${c.id}">Hedef Yap</button></div>`).addTo(map);
+        new maplibregl.Popup({offset:16}).setLngLat([c.lon,c.lat]).setHTML(`<b>${cardTitle(c)}</b> ${ast?'<br><b style="color:#ff7a00;">⚡ Resmi Astor Şarj (Sağda)</b>':''}${tru?'<br><b style="color:#1e88e5;">⚡ Trugo Şarj (Sağda)</b><div class="trd" data-trid="'+esc(String(c.rid||c.id))+'" style="font-size:11px;color:#888">Canlı detay yükleniyor…</div>':''}<br>${getFullSocketDetail(c)}<br><div style="display:flex;gap:6px;margin-top:6px;"><button class="${ast?'astor-pbtn':(tru?'trugo-pbtn':'')}" style="flex:1;" data-act="via" data-id="${esc(c.id)}">Durak ekle</button><button class="btn" style="flex:1;font-size:12px;" data-act="goto-st" data-id="${esc(c.id)}">Hedef Yap</button></div>`).addTo(map);
       };
       el._c=c;
       S.mk.push(new maplibregl.Marker({element:el}).setLngLat([c.lon,c.lat]).addTo(map))
@@ -5400,8 +5460,11 @@ body.nav.land #sheet #via-box{zoom:.55}
       b.textContent=(x.c.isTrugo?'Trugo':'Astor')+' · '+fmtD(x.d)+' '+socketBadge(x.c);b.onclick=()=>window.openStation&&window.openStation(x.c);F.box.querySelector('.fs').append(b)});
     F.box.hidden=false;
   }
-  navigator.geolocation&&navigator.geolocation.watchPosition(g=>{
+  let _gpsId=null,_gpsErrAt=0;
+  function freeWatch(g){
     const p=[g.coords.longitude,g.coords.latitude],now=Date.now();
+    if(!S.nav&&!S.routes.length&&!_autoZoomed&&!_userMoved)setMe(p,true);
+    else if(!S.me)setMe(p,false);
     if(S.nav||S.routes.length){freeStop();F.last=null;if(FREE_TRAIL.length){FREE_TRAIL.length=0;trailDraw()}return}
     let v=(g.coords.speed||0)*3.6;
     if(g.coords.speed==null&&F.last)v=hav(F.last.p,p)/Math.max(1,(now-F.last.t)/1000)*3.6;
@@ -5416,7 +5479,24 @@ body.nav.land #sheet #via-box{zoom:.55}
     F.p=sn?sn.p:p;F.ch=sn?sn.h:F.h;F.v=v;F.tf=performance.now();
     if(!F.raf){F.ts=0;car.setLngLat(F.dp||p).addTo(map);F.raf=requestAnimationFrame(freeFrame)}
     freeDraw(p,v);
-  },()=>{},{enableHighAccuracy:true});
+  }
+  /* Tek merkezi GPS izleyicisi: navigasyon, yürüyüş ve serbest sürüş aynı watchPosition'ı paylaşır */
+  function syncGPS(){
+    if(!navigator.geolocation)return;
+    const walkOn=!!(window.__walkOn&&window.__walkOn());
+    const navOn=!!(S.nav&&!S.sim);
+    const need=navOn||walkOn||(!document.hidden&&!S.routes.length);
+    if(!need){if(_gpsId!=null){navigator.geolocation.clearWatch(_gpsId);_gpsId=null}return}
+    if(_gpsId!=null)return;
+    _gpsId=navigator.geolocation.watchPosition(g=>{
+      if(S.nav&&!S.sim)onPos([g.coords.longitude,g.coords.latitude],(g.coords.speed||0)*3.6,g.coords.heading);
+      if(window.__walkOn&&window.__walkOn()&&window.__walkPos)window.__walkPos(g);
+      freeWatch(g);
+    },err=>{
+      if(S.nav&&!S.sim&&err&&err.code===1&&Date.now()-_gpsErrAt>10000){_gpsErrAt=Date.now();toast('Konum izni gerekli')}
+    },{enableHighAccuracy:true,maximumAge:0});
+  }
+  document.addEventListener('visibilitychange',syncGPS);
 
 
   /* ---- Yürüyüş modu + OSM notu ---- */
@@ -5488,14 +5568,16 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(d>100)W.seg.push(l=[]);else W.d+=d;
       l.push(p);save();draw();info();
     }
-    navigator.geolocation&&navigator.geolocation.watchPosition(walkPos,()=>{},{enableHighAccuracy:true,maximumAge:0});
+    window.__walkOn=()=>W.on;
+    window.__walkPos=walkPos;
+    syncGPS();
     /* Android servisi buraya besler: zaman milisaniye */
     window.onNativeLocation=(lat,lon,accuracy,time,speed,bearing)=>{
       walkPos({coords:{latitude:lat,longitude:lon,accuracy},timestamp:time});
       if(S.nav&&!S.sim&&Date.now()-time<10000)onPos([lon,lat],(speed||0)*3.6,bearing);
     };
     /* servis yalnız navigasyon veya yürüyüş sırasında açık kalsın */
-    window.syncService=()=>{try{window.AndroidBridge&&AndroidBridge.setLocationService&&AndroidBridge.setLocationService(!!(W.on||(S.nav&&!S.sim)))}catch(e){}};
+    window.syncService=()=>{syncGPS();try{window.AndroidBridge&&AndroidBridge.setLocationService&&AndroidBridge.setLocationService(!!(W.on||(S.nav&&!S.sim)))}catch(e){}};
     syncService();
     window.onWalkServiceStopped=()=>{if(W.on)toggle()};
     if(W.on)native('startWalkTracking');
@@ -5541,7 +5623,9 @@ body.nav.land #sheet #via-box{zoom:.55}
       const s=stState(cn);let color='#2fc46b',text='Müsait',extra='';
       if(s=='busy'){color='#ff4d4d';text='Dolu (Şarjda)';if(cn.transaction&&typeof cn.transaction.soc==='number')extra=` [Şarj: %${cn.transaction.soc}]`}
       else if(s=='broken'){color='#ffa500';text='Arızalı'}
-      return `<div style="font-size:12px;margin-top:2px;"><span style="color:${color};font-weight:700;">● Soket ${idx+1}: ${text}</span> (${cn.power||'?'} kW)${extra}</div>`;
+      const pr=parseFloat(String(cn.price).replace(',','.'));
+      const prTxt=isFinite(pr)&&pr>0&&pr<100?' · '+pr.toLocaleString('tr-TR',{minimumFractionDigits:2})+' ₺/kWh':'';
+      return `<div style="font-size:12px;margin-top:2px;"><span style="color:${color};font-weight:700;">● Soket ${idx+1}: ${text}</span> (${esc(cn.power||'?')} kW${prTxt})${extra}</div>`;
     }).join('')+(AS.live?'':'<div style="font-size:11px;color:#a66;margin-top:3px">⚠ Canlı durum alınamadı, bilgi eski olabilir'+((AS.nat||AS.err)?'<br>Sebep: '+esc(String(AS.nat||AS.err).slice(0,220)):'')+'</div>');
   }
 
@@ -5587,11 +5671,21 @@ body.nav.land #sheet #via-box{zoom:.55}
   function renderPreview(){
     const r=cur(),eta=new Date(Date.now()+r.time*1000);
     const astorCount=r.ch.filter(c=>c.isAstor).length;
+    const chipsHTML=S.routes.map((x,i)=>`<button class="chip ${i==S.sel?'on':''}" data-act="alt" data-i="${i}">${x.label?`<small style="display:block;font-size:11px;font-weight:700;opacity:.75;white-space:nowrap">${esc(x.label)}</small>`:''}${fmtT(x.time)} · ${fmtD(x.dist)}</button>`).join('');
+    const sumHTML=`Tahmini varış ${clock(eta)} · Rota üzerinde sağda <b style="color:var(--ast)">${astorCount} Astor Şarj</b> (toplam ${r.ch.length} şarj)`;
+    const pv=$('#sheet .card.pv');
+    if(pv){
+      const t=pv.querySelector('.pv-title');if(t)t.textContent=S.name;
+      const c=pv.querySelector('.chips');if(c&&c.dataset.sig!==chipsHTML){c.innerHTML=chipsHTML;c.dataset.sig=chipsHTML}
+      const s=pv.querySelector('.pv-sum');if(s)s.innerHTML=sumHTML;
+      return;
+    }
     $('#sheet').innerHTML=`<div class="card pad pv">
-     <div class="row"><b>${esc(S.name)}</b><button class="btn" data-act="x">✕</button></div>
-     <div class="chips" style="margin-top:10px">${S.routes.map((x,i)=>`<button class="chip ${i==S.sel?'on':''}" data-act="alt" data-i="${i}">${x.label?`<small style="display:block;font-size:11px;font-weight:700;opacity:.75;white-space:nowrap">${esc(x.label)}</small>`:''}${fmtT(x.time)} · ${fmtD(x.dist)}</button>`).join('')}</div>
-     <div class="mu" style="margin-top:10px">Tahmini varış ${clock(eta)} · Rota üzerinde sağda <b style="color:var(--ast)">${astorCount} Astor Şarj</b> (toplam ${r.ch.length} şarj)</div>
+     <div class="row"><b class="pv-title">${esc(S.name)}</b><button class="btn" data-act="x">✕</button></div>
+     <div class="chips" style="margin-top:10px">${chipsHTML}</div>
+     <div class="mu pv-sum" style="margin-top:10px">${sumHTML}</div>
      <div class="row"><button class="btn p" data-act="go">Yola çık</button><button class="btn" data-act="sim">Simüle et</button><button class="btn" id="ast-ref" data-act="astor-refresh" title="Şarj durumunu güncelle" style="padding:7px 9px;min-width:0;flex:none">⟳</button></div></div>`;
+    const c=$('#sheet .card.pv .chips');if(c)c.dataset.sig=chipsHTML;
   }
   /* hedef bir şarj istasyonuysa, listedeki güncel kaydını bul (en yakın, 80 m içinde) */
 let DST={k:null,l:null,s:null};
@@ -5672,17 +5766,17 @@ function viaHTML(r,viaRem){
       const net=c.isAstor?'Astor':(c.isTrugo?'Trugo':''),col=c.isAstor?'#ff7a00':(c.isTrugo?'#1e88e5':'#2fc46b');
       const dist=String(fmtD(c.along-d0)).split(' ');
       return `<div class="st" style="--nc:${col}">
-        <button class="st-go" data-act="fly-ch" data-id="${c.id}" title="Haritada göster">
+        <button class="st-go" data-act="fly-ch" data-id="${esc(c.id)}" title="Haritada göster">
           <span class="st-d"><b>${dist[0]}</b><small>${dist.slice(1).join(' ')}</small></span>
           <span class="st-i"><b>${esc(chName(c).replace(/^\[?(ASTOR|TRUGO)\]?\s*/i,''))}</b>
             <span>${cs.length?`<em class="${free?'ok':'no'}">● ${free}/${cs.length} müsait</em>`:'<em>Durum yok</em>'}${pw?` <em>${pw} kW</em>`:''}</span>
             ${net?`<small>${net}</small>`:''}</span>
         </button>
-        <button class="st-add" data-act="via" data-id="${c.id}" aria-label="Durak ekle">＋</button>
+        <button class="st-add" data-act="via" data-id="${esc(c.id)}" aria-label="Durak ekle">＋</button>
       </div>`}).join('')}</div></div>`:'<span class="mu">Önümüzde şarj noktası bulunamadı.</span>';
     const nl=el.querySelector('.stl');if(nl)nl.scrollTop=top;el.scrollTop=etop;
   }
-  function setNavUI(on){document.body.classList.toggle('nav',on);['#man','#hud'].forEach(s=>$(s).hidden=!on);$('#top').hidden=on;$('#rc').hidden=true}
+  function setNavUI(on){document.body.classList.toggle('nav',on);['#man','#hud'].forEach(s=>$(s).hidden=!on);$('#top').hidden=on;$('#rc').hidden=true;roadLabels()}
 
   /* ---------- sesli yönlendirme ---------- */
   function noStreet(t,m){
@@ -5759,8 +5853,8 @@ function viaHTML(r,viaRem){
   })();
   /* Tam ekran: dokunuş BİTİNCE (click) istenmeli; başarılı olana kadar her tıklamada dener */
   (function(){let fails=0;
-    /* yatay modda başlat: Chrome/Android'de tam ekranla birlikte kilitlenir; PWA'da manifest zaten yatay */
-    function lockL(){try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}
+    /* yatay modda başlat: tercih 'p' ise dikeye, aksi halde yataya kilitle */
+    function lockL(){try{const p=localStorage.getItem('evnav_lay');screen.orientation.lock(p==='p'?'portrait':'landscape').catch(()=>{if(p==='p'&&screen.orientation.unlock)try{screen.orientation.unlock()}catch(e){}})}catch(e){}}
     lockL();
     function goFS(){if(document.fullscreenElement||document.webkitFullscreenElement)return;
       const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;
@@ -5805,14 +5899,13 @@ function viaHTML(r,viaRem){
     say('Rota başlıyor.',2);window.syncService&&syncService();
     try{lock=await navigator.wakeLock.request('screen')}catch{}
     if(sim){timer=setInterval(()=>{const r=cur();S.d=Math.min(S.d+16.7*S.mult*.2,r.dist-1);onPos(at(r,S.d),60*S.mult)},200)}
-    else if(navigator.geolocation){watchId=navigator.geolocation.watchPosition(p=>onPos([p.coords.longitude,p.coords.latitude],(p.coords.speed||0)*3.6,p.coords.heading),()=>toast('Konum izni gerekli'),{enableHighAccuracy:true,maximumAge:0})}
   }
   function stopNav(msg){
-    S.nav=false;window.syncService&&syncService();S.arrived=null;clearTimeout(resumeT);clearInterval(timer);if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;
+    S.nav=false;window.syncService&&syncService();S.arrived=null;clearTimeout(resumeT);clearInterval(timer);watchId=null;
     try{lock&&lock.release()}catch{};cancelAnimationFrame(raf);car.remove();setNavUI(false);speechSynthesis&&speechSynthesis.cancel();
     if(msg){toast(msg);say(msg);clearAll()}else{renderPreview();fit()}
   }
-  function clearAll(){S.dest=null;S.routes=[];S.mk.forEach(m=>m.remove());S.mk=[];['route','alts','done'].forEach(s=>map.getSource(s).setData(FC([])));$('#sheet').innerHTML='';$('#q').value='';map.easeTo({pitch:50,bearing:0,duration:600});
+  function clearAll(){S.dest=null;S.routes=[];S.mk.forEach(m=>m.remove());S.mk=[];['route','alts','done'].forEach(s=>{const src=map.getSource(s);if(src)src.setData(FC([]))});$('#sheet').innerHTML='';$('#q').value='';map.easeTo({pitch:50,bearing:0,duration:600});syncGPS();
     /* rota bitince boştaki haritada tüm istasyonları geri göster */
     S.osm=[];S.activeViaStation=null;S.viaName=null;
     if(!S.astor||!S.astor.length)S.astor=cachedAstor();
@@ -5852,7 +5945,7 @@ function viaHTML(r,viaRem){
     carEl.firstChild.style.transform='scale('+Math.max(.5,Math.min(.9,.5+.1*(map.getZoom()-15))).toFixed(2)+')'; // araç zoom'a göre küçülür
   }
   function onPos(p,spd,head){
-    if(document.hidden&&S.nav){S.da=S.d;navTick()} /* ekran kapalıyken radar uyarıları */
+    if(document.hidden&&S.nav&&S.sim){S.da=S.d;navTick()} /* simülasyon: ekran kapalıyken radar uyarıları */
     /* hareket halindeyken son gidiş yönünü sakla (rota isteği için) */
     if(!S.sim&&spd>8&&head!=null&&isFinite(head))S.hdg={h:Math.round(head)%360,p,t:Date.now()};
     const r=cur(),nt=performance.now();
@@ -5887,6 +5980,7 @@ function viaHTML(r,viaRem){
     if(snap){const ta=pg;if(S.da==null||!S.snap){S.da=ta;S.vm=0}else{const v=Math.max(0,Math.min(250,(ta-S.ta)/Math.max(.1,(nt-S.tf)/1000)));S.vm+=(v-S.vm)*.5}S.ta=ta}
     else{S.free=p;S.dp=S.dp||p;S.gh=(head==null||isNaN(head))?(S.dh==null?0:S.dh):head;if(S.da==null)S.da=0}
     S.snap=snap;S.tf=nt;
+    if(document.hidden&&S.nav&&!S.sim&&!lost&&snap){S.da=pg;navTick()} /* gerçek GPS: ekran kapalıyken radar uyarıları */
 
     if(lost&&S.arrived!==r){
       if(S.lost!==r){S.lost=r;speechSynthesis&&speechSynthesis.cancel();toast('Rota dışı: yola çıkınca yeni rota çizilecek')}
@@ -6030,6 +6124,9 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
       $('#fbk-s').textContent=getFavs().length+' favori'+(quickToItems().length?' + Ev/İş':'')+' kayıtlı';
       toast(r.added+' eklendi'+(r.renamed?', '+r.renamed+' ismi güncellendi':'')+(r.quick?', Ev/İş güncellendi':''));
     }
+    else if(a=='fbk-sync-push'){await gistSyncPush()}
+    else if(a=='fbk-sync-pull'){await gistSyncPull()}
+    else if(a=='fbk-sync-reset'){localStorage.removeItem('evnav_gh_token');localStorage.removeItem('evnav_gh_gist_id');$('#fbk-s').textContent='GitHub token ve Gist bilgisi silindi';toast('Senkronizasyon bilgileri temizlendi')}
     else if(a=='nextch'){nextChargerSpeech()}
     else if(a=='sheet-tg'){document.body.classList.toggle('sx')}
     else if(a=='loc'){S.me=null;locate(true)}
@@ -6049,7 +6146,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
         map.flyTo({center:[c.lon,c.lat],zoom:15,essential:true});
         const ast=c.isAstor,tru=c.isTrugo;
         document.querySelectorAll('.maplibregl-popup').forEach(p=>p.remove());
-        new maplibregl.Popup({offset:16}).setLngLat([c.lon,c.lat]).setHTML(`<b>${esc(chName(c))}</b> ${ast?'<br><b style="color:#ff7a00;">⚡ Resmi Astor Şarj (Sağda)</b>':''}${tru?'<br><b style="color:#1e88e5;">⚡ Trugo (Sağda)</b>':''}<br>${getFullSocketDetail(c)}<br><div style="display:flex;gap:6px;margin-top:6px;"><button class="${ast?'astor-pbtn':''}" style="flex:1;" data-act="via" data-id="${c.id}">Durak ekle</button><button class="btn" style="flex:1;font-size:12px;" data-act="goto-st" data-id="${c.id}">Hedef Yap</button></div>`).addTo(map);
+        new maplibregl.Popup({offset:16}).setLngLat([c.lon,c.lat]).setHTML(`<b>${esc(chName(c))}</b> ${ast?'<br><b style="color:#ff7a00;">⚡ Resmi Astor Şarj (Sağda)</b>':''}${tru?'<br><b style="color:#1e88e5;">⚡ Trugo (Sağda)</b>':''}<br>${getFullSocketDetail(c)}<br><div style="display:flex;gap:6px;margin-top:6px;"><button class="${ast?'astor-pbtn':''}" style="flex:1;" data-act="via" data-id="${esc(c.id)}">Durak ekle</button><button class="btn" style="flex:1;font-size:12px;" data-act="goto-st" data-id="${esc(c.id)}">Hedef Yap</button></div>`).addTo(map);
       }else{
         toast('İstasyon konumu bulunamadı');
       }
@@ -6057,7 +6154,17 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
 
   });
   /* panel boşken dolarsa yay animasyonuyla girer (yeniden çizimlerde tekrarlanmaz) */
-  (function(){const sh=$('#sheet');let had=false;new MutationObserver(()=>{const has=sh.childElementCount>0;if(has&&!had){sh.classList.remove('in');void sh.offsetWidth;sh.classList.add('in')}had=has}).observe(sh,{childList:true})})();
+  (function(){
+    const sh=$('#sheet');let had=false,tm=0;
+    const done=()=>{clearTimeout(tm);sh.classList.remove('in')};
+    sh.addEventListener('animationend',e=>{if(e.animationName==='sheetIn')done()});
+    new MutationObserver(()=>{
+      const has=sh.childElementCount>0;
+      if(has&&!had){clearTimeout(tm);sh.classList.remove('in');void sh.offsetWidth;sh.classList.add('in');tm=setTimeout(done,700)}
+      else if(!has)done();
+      had=has;
+    }).observe(sh,{childList:true});
+  })();
   new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('#hud').offsetHeight+'px')).observe($('#hud'));
   const _ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--sh',$('#sheet').offsetHeight+'px'));_ro.observe($('#sheet'));new ResizeObserver(()=>document.documentElement.style.setProperty('--mh',$('#man').offsetHeight+'px')).observe($('#man'));
 </script>
@@ -6514,7 +6621,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     const price=_deepNum(root,/price|tariff|unitprice|perkwh/i);
     const lines=cons.map(c=>{
       const s=stState(c),col=s=='busy'?'#ff4d4d':s=='broken'?'#ffa500':'#2fc46b',t=s=='busy'?'Dolu':s=='broken'?'Arızalı':'Müsait';
-      return '<div><span style="color:'+col+'">●</span> '+t+(c.power!=null?' · '+c.power+' kW':'')+(c.type?' · '+esc(String(c.type)):'')+'</div>';
+      return '<div><span style="color:'+col+'">●</span> '+t+(c.power!=null?' · '+esc(c.power)+' kW':'')+(c.type?' · '+esc(String(c.type)):'')+'</div>';
     }).join('');
     el.style.color='inherit';
     el.innerHTML=(lines||'<span>Detay çözülemedi (alanlar: '+esc(Object.keys(root).slice(0,12).join(','))+')</span>')+(price!=null?'<div>Fiyat: '+price+' ₺/kWh</div>':'');
@@ -6539,6 +6646,7 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
   }
   function setJam(f){TJ.data=f;ensureRouteLayers();syncJam();const src=map.getSource('jam');if(src)src.setData(FC(f))}
   async function jamTick(){
+    if(!trafficOn&&!TJ.data.length&&!map.getLayer('traffic-layer'))return;
     const r=cur();
     syncJam();
     if(!trafficOn||TJ.busy||document.hidden)return;
@@ -6585,19 +6693,31 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
 
   /* ---------- Dikey / Yatay yerleşim (telefon yönünden bağımsız) ---------- */
   function layPref(){try{return localStorage.getItem('evnav_lay')||''}catch(e){return ''}}
+  function syncOrientation(land){
+    try{
+      const o=screen.orientation;
+      if(!o)return;
+      if(o.lock){
+        o.lock(land?'landscape':'portrait').catch(()=>{try{if(!land&&o.unlock)o.unlock()}catch(e){}});
+      }else if(!land&&o.unlock){o.unlock()}
+    }catch(e){}
+  }
   function applyLayout(){
     const p=layPref();
     const land=p?p==='l':innerWidth>innerHeight;
     document.body.classList.toggle('land',land);
     const b=$('#lay');if(b)b.classList.toggle('on',land);
     setTimeout(()=>{try{map.resize()}catch(e){}},60);
+    setTimeout(()=>{try{map.resize()}catch(e){}},320);
     return land;
   }
   function toggleLayout(){
     const land=document.body.classList.contains('land');
-    try{localStorage.setItem('evnav_lay',land?'p':'l')}catch(e){}
+    const next=!land;
+    try{localStorage.setItem('evnav_lay',next?'l':'p')}catch(e){}
+    syncOrientation(next);
     applyLayout();
-    toast(land?'Dikey yerleşim':'Yatay yerleşim');
+    toast(next?'Yatay yerleşim':'Dikey yerleşim');
   }
   addEventListener('resize',()=>{if(!layPref())applyLayout()});
   applyLayout();
@@ -6606,7 +6726,8 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
   function ensureExtraLayers(){
     try{
       if(!map.getSource('radars'))map.addSource('radars',{type:'geojson',data:FC([])});
-      if(!map.getSource('net-stations'))map.addSource('net-stations',{type:'geojson',data:FC([])});
+      const hadNet=!!map.getSource('net-stations');
+      if(!hadNet)map.addSource('net-stations',{type:'geojson',data:FC([])});
       if(!map.getLayer('net-stations-layer')){
         map.addLayer({
           id:'net-stations-layer',
@@ -6643,10 +6764,10 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
           }
         });
       }
+      if(!hadNet&&typeof renderInitialAstorMarkers==='function')renderInitialAstorMarkers(true);
     }catch(e){console.warn('ensureExtraLayers',e)}
   }
-  map.on('load',()=>{ensureExtraLayers();renderInitialAstorMarkers()});
-  map.on('styledata',()=>{if(map.isStyleLoaded()){ensureExtraLayers();renderInitialAstorMarkers()}});
+  map.on('load',()=>{ensureExtraLayers();renderInitialAstorMarkers(true)});
 
   map.on('click','radars',e=>{
     const f=e.features&&e.features[0];if(!f)return;
@@ -6688,5 +6809,85 @@ const v=spd/3.6,far=Math.max(450,v*30),near=Math.max(80,v*6),early=Math.max(1500
     if(map.loaded())go();else map.once('load',go);
     setTimeout(()=>{try{checkAdmin()}catch(e){}},2000);
   })();
+
+  /* ---------- FavoriSync: GitHub Gist Bulut Senkronizasyonu ---------- */
+  const GIST_FILE='evnav-favorites.txt';
+  function getGistToken(ask){
+    let t=localStorage.getItem('evnav_gh_token')||'';
+    if(!t&&ask){
+      t=(prompt('GitHub Personal Access Token girin (sadece "gist" izni yeterli):')||'').trim();
+      if(t)localStorage.setItem('evnav_gh_token',t);
+    }
+    return t;
+  }
+  async function findEvnavGist(token){
+    const savedId=localStorage.getItem('evnav_gh_gist_id');
+    const headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json'};
+    if(savedId){
+      const r=await fetch('https://api.github.com/gists/'+encodeURIComponent(savedId),{headers});
+      if(r.ok)return await r.json();
+      if(r.status===404)localStorage.removeItem('evnav_gh_gist_id');
+      else throw new Error('HTTP '+r.status);
+    }
+    const r=await fetch('https://api.github.com/gists?per_page=100',{headers});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const list=await r.json();
+    const g=list.find(x=>x.files&&x.files[GIST_FILE]);
+    if(g&&g.id)localStorage.setItem('evnav_gh_gist_id',g.id);
+    return g||null;
+  }
+  async function gistSyncPush(){
+    const st=$('#fbk-s');
+    const token=getGistToken(true);
+    if(!token){st.textContent='Token girilmedi.';return}
+    st.textContent='Buluta kaydediliyor…';
+    try{
+      const content=favToText();
+      if(!content.trim()){st.textContent='Kaydedilecek favori yok.';return}
+      const existing=await findEvnavGist(token);
+      const url=existing?'https://api.github.com/gists/'+encodeURIComponent(existing.id):'https://api.github.com/gists';
+      const body={description:'EV Navigasyon Favori Yedeği',files:{[GIST_FILE]:{content}}};
+      if(!existing)body.public=false;
+      const r=await fetch(url,{
+        method:existing?'PATCH':'POST',
+        headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+        body:JSON.stringify(body)
+      });
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const data=await r.json();
+      if(data&&data.id)localStorage.setItem('evnav_gh_gist_id',data.id);
+      st.textContent='✓ Buluta kaydedildi ('+clock(new Date())+')';
+      toast('Favoriler GitHub Gist’e kaydedildi');
+    }catch(e){
+      st.textContent='Hata: '+e.message;
+      toast('Buluta kaydedilemedi: '+e.message);
+    }
+  }
+  async function gistSyncPull(){
+    const st=$('#fbk-s');
+    const token=getGistToken(true);
+    if(!token){st.textContent='Token girilmedi.';return}
+    st.textContent='Buluttan alınıyor…';
+    try{
+      const g=await findEvnavGist(token);
+      if(!g||!g.files||!g.files[GIST_FILE]){st.textContent='Bulutta kayıtlı favori bulunamadı.';return}
+      const f=g.files[GIST_FILE];
+      let content=f.content||'';
+      if(f.truncated&&f.raw_url){
+        const rr=await fetch(f.raw_url,{headers:{Authorization:'Bearer '+token}});
+        if(!rr.ok)throw new Error('HTTP '+rr.status);
+        content=await rr.text();
+      }
+      const items=parseFavText(content);
+      if(!items.length){st.textContent='Buluttaki listede geçerli satır yok.';return}
+      const res=mergeFavs(items);
+      $('#fbk-t').value=favToText();
+      st.textContent='✓ '+res.added+' eklendi'+(res.renamed?', '+res.renamed+' güncellendi':'')+(res.quick?', Ev/İş güncellendi':'');
+      toast('Favoriler buluttan birleştirildi');
+    }catch(e){
+      st.textContent='Hata: '+e.message;
+      toast('Buluttan alınamadı: '+e.message);
+    }
+  }
 </script>
 </body></html>
