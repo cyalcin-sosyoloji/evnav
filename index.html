@@ -49,6 +49,7 @@
     body.nav .adm{display:none}
     #side button{width:42px;height:42px;padding:0;display:grid;place-items:center;border:1px solid rgba(255,255,255,.14);border-radius:50%;color:var(--tx);background:rgba(24,25,29,.62);background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 6px 20px rgba(0,0,0,.28);transition:background .2s,color .2s,transform .15s}
     #side button:active{transform:scale(.92)}
+    #side:not(.open) .x{display:none!important}
     #side svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
     #sheet{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto}
     #sheet .card{border-radius:16px;padding:10px 12px}
@@ -410,15 +411,19 @@ body.nav.land #sheet #via-box{zoom:.55}
 <div id="hud" hidden data-act="nextch" title="Dokun: sıradaki şarj bilgisi"><div class="hs"><span id="sv">0</span><small>km/sa</small></div><div class="hd"></div><div id="sl" class="unk" data-src=""><span>–</span></div></div>
 <div id="rad" hidden></div>
 <div id="side">
-  <button data-act="loc" title="Konumum"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>
-  <button data-act="rc" id="rc" hidden title="Takip"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></button>
+  <button class="adm x" data-act="theme" id="tb" title="Tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+  <button class="x" data-act="fav-backup" title="Favori yedeği"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
+  <button class="x" data-act="traffic" id="tb-traf" title="Canlı Trafik"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="17" r="1.3"/></svg></button>
+  <button class="x" data-act="lay" id="lay" title="Dikey / Yatay yerleşim"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="18" y1="10" x2="18" y2="14"/></svg></button>
+  <button class="x" data-act="adm" id="wk2" title="Kullanıcı izinleri" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
+  <button class="x" id="walkbtn" title="Yürüyüş"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M12 8l-2 7-3 6M10 15l4 2 1 5M12 8l3 4 3 1M12 8l-4 2-1 4"/></svg></button>
+  <button class="x" id="notebtn" title="Yol bildir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></svg></button>
+  <button id="more" title="Diğer" aria-label="Diğer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
   <button data-act="voice" id="vb" title="Ses (uzun bas: kadın / erkek)"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
-  <button data-act="traffic" id="tb-traf" title="Canlı Trafik"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="17" r="1.3"/></svg></button>
-  <button data-act="lay" id="lay" title="Dikey / Yatay yerleşim"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="18" y1="10" x2="18" y2="14"/></svg></button>
-  <button data-act="adm" id="wk2" title="Kullanıcı izinleri" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
-  <button data-act="fav-backup" title="Favori yedeği"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
-  <button class="adm" data-act="theme" id="tb" title="Tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+  <button data-act="rc" id="rc" hidden title="Takip"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></button>
+  <button data-act="loc" title="Konumum"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>
 </div>
+<script>document.addEventListener("click",function(e){var d=document.getElementById("side"),m=document.getElementById("more");m.setAttribute("aria-expanded",d.classList.toggle("open",!!e.target.closest("#more")&&!d.classList.contains("open")))},true)</script>
 <div id="sheet"></div>
 <div id="fbk" hidden><div class="card">
   <div class="fh"><b>💾 Favori yedeği</b><button data-act="fbk-close">✕</button></div>
@@ -5332,7 +5337,7 @@ body.nav.land #sheet #via-box{zoom:.55}
     else{const k=_ex(dt,350);F.dp=[F.dp[0]+(tg[0]-F.dp[0])*k,F.dp[1]+(tg[1]-F.dp[1])*k]}
     F.dh=F.dh==null?F.ch:_la(F.dh,F.ch,_ex(dt,300));
     car.setLngLat(F.dp).setRotation(F.dh);
-    if(F.v>5)trailAdd(F.dp);
+    
     carEl.firstChild.style.transform='scale('+Math.max(.5,Math.min(.9,.5+.1*(map.getZoom()-15))).toFixed(2)+')';
     if(F.hold||Date.now()-F.drag<=15000){F.cam=false;return}
     if(!F.cam){F.cam=true;F.cb=map.getBearing();F.z=map.getZoom();F.pt=map.getPitch();F.pad=0;const c=map.getCenter();F.c=[c.lng,c.lat]}
@@ -5376,15 +5381,83 @@ body.nav.land #sheet #via-box{zoom:.55}
     if(g.coords.speed==null&&F.last)v=hav(F.last.p,p)/Math.max(1,(now-F.last.t)/1000)*3.6;
     if(F.last&&hav(F.last.p,p)>8)F.h=g.coords.heading!=null&&!isNaN(g.coords.heading)?g.coords.heading:brg(F.last.p,p);
     if(!F.last||hav(F.last.p,p)>8)F.last={p,t:now};
-    if(v>15){F.move=now;F.on=true}
+    if(v>40)F.on=true;if(v>15)F.move=now;
     if(!F.on)return;
     if(now-F.move>30000)return freeStop();
+    if(v>5&&g.coords.accuracy<=20)trailAdd(p);
     if(now-F.t>10000){F.t=now;freeInfo(p)}
     const sn=snapRoad(p,F.h);
     F.p=sn?sn.p:p;F.ch=sn?sn.h:F.h;F.v=v;F.tf=performance.now();
     if(!F.raf){F.ts=0;car.setLngLat(F.dp||p).addTo(map);F.raf=requestAnimationFrame(freeFrame)}
     freeDraw(p,v);
   },()=>{},{enableHighAccuracy:true});
+
+
+  /* ---- Yürüyüş modu + OSM notu ---- */
+  (()=>{
+    const KEY='evnav_walk';let W={on:false,seg:[[]],d:0,t0:0,t1:0};
+    try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.seg)W=o}catch(e){}
+    const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(W))}catch(e){}};
+    const panel=(css)=>{const e=document.createElement('div');e.className='card';e.hidden=true;e.style.cssText='position:fixed;left:10px;right:70px;max-width:420px;z-index:45;padding:10px;border-radius:14px;background:#14202ef2;color:#fff;font:14px system-ui;'+css;document.body.append(e);return e};
+    const box=panel('top:calc(84px + env(safe-area-inset-top,0px))');
+    const B='border:0;border-radius:8px;padding:8px 10px;margin:6px 6px 0 0;background:#2d4562;color:#fff;font:700 13px system-ui';
+    const btn=(parent,text,fn)=>{const b=document.createElement('button');b.textContent=text;b.style.cssText=B;b.onclick=fn;parent.append(b)};
+    function draw(){
+      try{const data=FC(W.seg.filter(l=>l.length>1).map(l=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:l.map(q=>[q[0],q[1]])}})));
+        if(!map.getSource('walk'))map.addSource('walk',{type:'geojson',data});else map.getSource('walk').setData(data);
+        if(!map.getLayer('walk'))map.addLayer({id:'walk',type:'line',source:'walk',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff7a00','line-width':4}})}catch(e){}
+    }
+    function info(){
+      const has=W.seg.some(l=>l.length>1);box.hidden=!W.on&&!has;if(box.hidden)return;
+      const min=Math.floor(((W.on?Date.now():W.t1)-W.t0)/60000);
+      box.innerHTML='';const h=document.createElement('b');h.textContent='🚶 '+(W.d/1000).toFixed(2)+' km · '+min+' dk';box.append(h,document.createElement('br'));
+      if(W.on)btn(box,'Bitir',toggle);
+      else{btn(box,'GPX',gpx);btn(box,'Sil',()=>{W={on:false,seg:[[]],d:0,t0:0,t1:0};save();draw();info()})}
+    }
+    function toggle(){
+      if(W.on){W.on=false;W.t1=Date.now();if(!W.seg.some(l=>l.length>1))toast('Kayıtlı iz yok')}
+      else{W={on:true,seg:[[]],d:0,t0:Date.now(),t1:0};toast('Yürüyüş kaydı başladı')}
+      save();draw();info();
+    }
+    function gpx(){
+      const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="EVNav" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Yuruyus</name>'+
+        W.seg.filter(l=>l.length>1).map(l=>'<trkseg>'+l.map(q=>'<trkpt lat="'+q[1].toFixed(6)+'" lon="'+q[0].toFixed(6)+'"><time>'+new Date(q[2]).toISOString()+'</time></trkpt>').join('')+'</trkseg>').join('')+'</trk></gpx>';
+      if(window.AndroidBridge&&AndroidBridge.shareText){AndroidBridge.shareText(x);return}
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='yuruyus.gpx';document.body.append(a);a.click();a.remove();
+    }
+    navigator.geolocation&&navigator.geolocation.watchPosition(g=>{
+      if(!W.on||g.coords.accuracy>20)return;
+      const p=[g.coords.longitude,g.coords.latitude,g.timestamp||Date.now()];
+      let l=W.seg[W.seg.length-1];const q=l[l.length-1],d=q?hav(q,p):0;
+      if(q&&d<4)return;
+      if(d>100)W.seg.push(l=[]);else W.d+=d;
+      l.push(p);save();draw();info();
+    },()=>{},{enableHighAccuracy:true,maximumAge:0});
+    const note=panel('bottom:calc(20px + env(safe-area-inset-bottom,0px))');let mk=null;
+    const close=()=>{note.hidden=true;if(mk){mk.remove();mk=null}};
+    function openNote(){
+      close();const c=map.getCenter();
+      mk=new maplibregl.Marker({draggable:true,color:'#ff7a00'}).setLngLat(c).addTo(map);
+      note.innerHTML='<b>Yol bildir</b><div>İşareti doğru yere sürükleyin.</div><textarea rows="3" style="width:100%;box-sizing:border-box;margin-top:6px;border-radius:8px;padding:6px" placeholder="Örn. Yeni köprülü kavşak açıldı"></textarea>';
+      let busy=false;
+      btn(note,'Gönder',async()=>{
+        const text=note.querySelector('textarea').value.trim();
+        if(!text)return toast('Açıklama yazın');
+        if(busy)return;busy=true;
+        const ll=mk.getLngLat();
+        try{const r=await fetch('https://api.openstreetmap.org/api/0.6/notes',{method:'POST',body:new URLSearchParams({lat:ll.lat.toFixed(6),lon:ll.lng.toFixed(6),text})});
+          if(!r.ok)throw 0;toast('Not OSM’ye gönderildi');close()}
+        catch(e){toast('Gönderilemedi, openstreetmap.org üzerinden deneyin',5000)}
+        busy=false;
+      });
+      btn(note,'Vazgeç',close);note.hidden=false;
+    }
+    document.getElementById('walkbtn').onclick=toggle;
+    document.getElementById('notebtn').onclick=openNote;
+    map.on('styledata',()=>{if(!map.getSource('walk')&&W.seg.some(l=>l.length>1))draw()});
+    setInterval(()=>{if(W.on)info()},30000);
+    info();
+  })();
 
   function getCompactSocketSummary(c){
     if(!c.connectors || !c.connectors.length) return '<span class="mu">Durum bilinmiyor</span>';
