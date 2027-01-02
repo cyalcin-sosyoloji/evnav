@@ -5459,10 +5459,11 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(window.AndroidBridge&&AndroidBridge.shareText){AndroidBridge.shareText(x);return}
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='yuruyus.gpx';document.body.append(a);a.click();a.remove();
     }
-    navigator.geolocation&&navigator.geolocation.watchPosition(g=>{
+    function onPos(g){
       const acc=Math.max(3,g.coords.accuracy);if(acc>15)return;
       /* zıplama eleme + yumuşatma */
       const m=[g.coords.longitude,g.coords.latitude],t=g.timestamp||Date.now();let jumped=false;
+      if(kf&&t<=kf.t)return;
       if(kf){
         const dt=Math.max(.5,(t-kf.t)/1000);
         if(hav(kf.p,m)>5*dt+acc){if(++rej<3)return;kf=null;jumped=true}
@@ -5478,7 +5479,10 @@ body.nav.land #sheet #via-box{zoom:.55}
       if(q&&d<Math.max(4,acc*.6))return;
       if(d>100)W.seg.push(l=[]);else W.d+=d;
       l.push(p);save();draw();info();
-    },()=>{},{enableHighAccuracy:true,maximumAge:0});
+    }
+    navigator.geolocation&&navigator.geolocation.watchPosition(onPos,()=>{},{enableHighAccuracy:true,maximumAge:0});
+    /* Android servisi buraya besler: zaman milisaniye */
+    window.onNativeLocation=(lat,lon,accuracy,time)=>onPos({coords:{latitude:lat,longitude:lon,accuracy},timestamp:time});
     const note=panel('bottom:calc(20px + env(safe-area-inset-bottom,0px))');let mk=null;
     const close=()=>{note.hidden=true;if(mk){mk.remove();mk=null}};
     function openNote(){
